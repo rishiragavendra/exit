@@ -136,9 +136,12 @@ async function main() {
     const verifierAddress = privateKeyToAccount(ANVIL_KEYS.verifier).address;
     await deployAll({ network, rpcUrl, deployerKey: ANVIL_KEYS.deployer, verifierAddress, profile: get('--profile', 'demo'), force: args.includes('--force') });
   } else if (network === 'base-sepolia') {
-    loadEnvFile(join(root, '.env.sepolia.local'));
-    const deployerKey = process.env.DEPLOYER_PRIVATE_KEY;
-    const verifierKey = process.env.VERIFIER_PRIVATE_KEY;
+    // The testnet key file wins over .env: .env carries empty or local-anvil values for these keys,
+    // which must never shadow the Base Sepolia keys from scripts/new-testnet-keys.mjs.
+    const sepolia = loadEnvFile(join(root, '.env.sepolia.local'));
+    const deployerKey = (sepolia.DEPLOYER_PRIVATE_KEY || process.env.DEPLOYER_PRIVATE_KEY || '').trim();
+    const verifierKey = (sepolia.VERIFIER_PRIVATE_KEY || process.env.VERIFIER_PRIVATE_KEY || '').trim();
+    if (sepolia.SEPOLIA_RPC_URL) process.env.SEPOLIA_RPC_URL = sepolia.SEPOLIA_RPC_URL;
     if (!deployerKey || !verifierKey) throw new Error('Set DEPLOYER_PRIVATE_KEY and VERIFIER_PRIVATE_KEY in .env (your own testnet keys).');
     if (isWellKnownKey(verifierKey)) throw new Error('VERIFIER_PRIVATE_KEY is a public anvil key. Generate your own for Base Sepolia.');
     const rpcUrl = (process.env.SEPOLIA_RPC_URL || 'https://sepolia.base.org').split(',')[0];

@@ -21,5 +21,28 @@
     },
     "blockNumber": 2,
     "deployedAt": "2026-12-12T05:27:44.108Z"
+  },
+  "84532": {
+    "chainId": 84532,
+    "network": "base-sepolia",
+    "entryPoint": "0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789",
+    "token": "0xbd8efcdb31455bbb7236a03c35a1118edbd9b08f",
+    "escrow": "0xd6149a83fda430590c73a35ffed70d7f7744956c",
+    "implementation": "0xc2beb7733d7e5cac0154c598b45f80048fd0fa3b",
+    "factory": "0xcdb537564cb34293682c0bfa9a80c535639e42c3",
+    "verifier": "0x4bB5ad395AC2f59B119FD50514c79f3FB0FC4C71",
+    "params": {
+      "starterLimit": "25000000",
+      "provenLimit": "250000000",
+      "instantExitCap": "25000000",
+      "starterClaimCap": "25000000",
+      "proofTtl": 7776000,
+      "exitAddDelay": 60,
+      "recoveryDelay": 120,
+      "claimTtl": 604800,
+      "profile": "demo"
+    },
+    "blockNumber": 70692395,
+    "deployedAt": "2026-12-12T07:25:54.348Z"
   }
 }
