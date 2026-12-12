@@ -28,6 +28,18 @@ function restorePath(req: IncomingMessage) {
   }
 }
 
+/**
+ * Names of the settings that failed validation, for the operator. The messages come from our own
+ * schema (see env.ts) and never include the value itself, so no secret is echoed back.
+ */
+function configProblems(e: unknown): string[] {
+  const text = String(e instanceof Error ? e.message : e);
+  if (text.includes('DATABASE_URL is required')) return ['DATABASE_URL: missing (connect the Neon Postgres integration, then redeploy)'];
+  if (text.includes('must be different keys')) return ['VERIFIER_PRIVATE_KEY and RELAYER_PRIVATE_KEY must be different keys'];
+  const lines = text.split('\n').filter((l) => l.startsWith('  - ')).map((l) => l.slice(4));
+  return lines.length ? lines : ['startup failed: see the runtime logs (api.boot_failed)'];
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   try {
     if (!listener) {
@@ -43,6 +55,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       res.statusCode = 503;
       res.setHeader('content-type', 'application/json');
     }
-    res.end(JSON.stringify({ error: { code: 'unavailable', message: 'The API is not configured yet. See DEPLOYMENT_GUIDE.md.' } }));
+    res.end(JSON.stringify({ error: { code: 'unavailable', message: 'The API is not configured yet. See DEPLOYMENT_GUIDE.md.', problems: configProblems(e) } }));
   }
 }

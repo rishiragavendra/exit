@@ -2,7 +2,30 @@ import { z } from 'zod';
 
 const hexKey = z
   .string()
-  .regex(/^0x[0-9a-fA-F]{64}$/, 'must be a 0x-prefixed 32-byte hex private key');
+  // Accept a key pasted without its 0x prefix; the format check below still applies in full.
+  .transform((v) => (/^[0-9a-fA-F]{64}$/.test(v) ? `0x${v}` : v))
+  .pipe(z.string().regex(/^0x[0-9a-fA-F]{64}$/, 'must be a 0x-prefixed 32-byte hex private key'));
+
+/**
+ * Values pasted into hosting dashboards often pick up a trailing newline, surrounding spaces or
+ * wrapping quotes. Strip those before validating so a correct key is not rejected for invisible
+ * characters. Nothing else about the value is changed.
+ */
+function cleanEnv(source: Record<string, string | undefined>): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(source)) {
+    if (typeof v !== 'string') {
+      out[k] = v;
+      continue;
+    }
+    let s = v.trim();
+    if (s.length >= 2 && ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'")))) {
+      s = s.slice(1, -1).trim();
+    }
+    out[k] = s;
+  }
+  return out;
+}
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -31,7 +54,7 @@ const schema = z.object({
 export type Env = z.infer<typeof schema>;
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const parsed = schema.safeParse(source);
+  const parsed = schema.safeParse(cleanEnv(source));
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid API environment:\n${lines}\nCopy .env.example to .env or run "node scripts/setup.mjs".`);
