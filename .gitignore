@@ -1,0 +1,31 @@
+node_modules/
+dist/
+.vercel/
+.data/
+.run/
+.tools/
+coverage/
+test-results/
+playwright-report/
+*.log
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# contracts build output (ABIs/bytecode we ship live in contracts/deployments/artifacts)
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# android build output and secrets
+android-twa/build/
+android-twa/app/build/
+android-twa/.gradle/
+*.keystore
+*.jks
+keystore.properties
+android-twa/*.apk
+android-twa/*.aab
+
+release/

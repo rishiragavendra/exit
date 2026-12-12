@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EXIT. is offline</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: 'Segoe UI', system-ui, sans-serif; background: #080b0d; color: #f2f7f5; }
+      @media (prefers-color-scheme: light) { body { background: #f4f3ed; color: #14251d; } p { color: #64746a !important; } }
+      main { max-width: 420px; padding: 32px; text-align: center; }
+      h1 { font-size: 26px; margin: 0 0 12px; }
+      p { color: #9aa9a4; line-height: 1.55; }
+      b { color: #52e5aa; }
+      button { margin-top: 18px; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: #52e5aa; color: #03150d; font-weight: 700; font-size: 15px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>exit<b>.</b> You're offline</h1>
+      <p>Payments need a network connection, so nothing can be sent right now. No payment was queued or signed while offline. Your test funds stay safe on the network.</p>
+      <button onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

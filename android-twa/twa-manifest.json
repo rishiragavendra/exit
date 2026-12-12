@@ -1,0 +1,42 @@
+{
+  "packageId": "com.exitproof.wallet",
+  "host": "exit-proof-wallet.vercel.app",
+  "name": "EXIT. Exit-Proof Wallet",
+  "launcherName": "EXIT.",
+  "display": "standalone",
+  "themeColor": "#080B0D",
+  "themeColorDark": "#080B0D",
+  "navigationColor": "#080B0D",
+  "navigationColorDark": "#080B0D",
+  "navigationDividerColor": "#080B0D",
+  "navigationDividerColorDark": "#080B0D",
+  "backgroundColor": "#080B0D",
+  "enableNotifications": false,
+  "startUrl": "/home?source=twa",
+  "iconUrl": "http://127.0.0.1:10278/icons/icon-512.png",
+  "maskableIconUrl": "http://127.0.0.1:10278/icons/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "C:\\Users\\arthi\\exit-wallet\\android-twa\\upload.keystore",
+    "alias": "exit"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "exit-build-apk",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

@@ -1,0 +1,149 @@
+@import '@fontsource-variable/manrope';
+@import '@exit/ui/theme/base.css';
+@import '@exit/ui/theme/obsidian-vault.css';
+@import '@exit/ui/theme/lunar-finance.css';
+@import '@exit/ui/motion.css';
+
+.portal {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+}
+.portal-card {
+  width: 100%;
+  max-width: 440px;
+  display: grid;
+  gap: 18px;
+  padding: 26px 24px;
+  border-radius: 30px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-2);
+}
+.portal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.portal-logo {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.portal-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.portal h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.portal p.lead {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+.portal .art-wrap {
+  display: grid;
+  place-items: center;
+}
+.portal .art-wrap img {
+  width: 170px;
+  height: auto;
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.25));
+}
+.portal .art-wrap .art-o {
+  display: block;
+}
+.portal .art-wrap .art-l {
+  display: none;
+}
+[data-theme='lunar-finance'] .portal .art-wrap .art-o {
+  display: none;
+}
+[data-theme='lunar-finance'] .portal .art-wrap .art-l {
+  display: block;
+}
+.balance {
+  text-align: center;
+  display: grid;
+  gap: 2px;
+}
+.balance .big {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.kv {
+  display: grid;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}
+.kv > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.kv > div:last-child {
+  border-bottom: 0;
+}
+.kv .k {
+  color: var(--muted);
+}
+.kv .v {
+  font-weight: 700;
+  text-align: right;
+  word-break: break-all;
+}
+.result-mark {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.result-mark.fail {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.result-mark svg {
+  width: 42px;
+  height: 42px;
+}
+.fine {
+  font-size: 12.5px;
+  color: var(--subtle);
+  text-align: center;
+}
+.linkish {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  font-size: 14px;
+}
+details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 14px;
+}

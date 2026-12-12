@@ -1,0 +1,47 @@
+{
+  "name": "exit-wallet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EXIT. Exit-Proof Wallet - testnet prototype (Code Relay 5.0, Web3 PS3)",
+  "license": "MIT",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "stop": "node scripts/stop.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "setup": "node scripts/setup.mjs",
+    "deploy:local": "node scripts/deploy-contracts.mjs --network local",
+    "deploy:sepolia": "node scripts/deploy-contracts.mjs --network base-sepolia",
+    "export-abis": "node scripts/export-abis.mjs",
+    "artwork": "node scripts/extract-artwork.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "node scripts/lint.mjs",
+    "test": "node scripts/test-all.mjs",
+    "test:contracts": "node scripts/forge.mjs test",
+    "test:e2e": "playwright test -c tests/playwright.config.ts",
+    "build": "node scripts/build-web.mjs",
+    "build:vercel:web": "node scripts/build-vercel.mjs web",
+    "build:vercel:exit": "node scripts/build-vercel.mjs exit",
+    "verify:vercel": "node scripts/verify-vercel-output.mjs",
+    "build:apk": "node scripts/build-apk.mjs",
+    "kill-demo": "node scripts/kill-demo.mjs",
+    "zip": "node scripts/make-zip.mjs"
+  },
+  "devDependencies": {
+    "@bubblewrap/core": "1.28.1",
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-socket": "0.3.3",
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.20.8",
+    "esbuild": "0.25.12",
+    "sharp": "0.35.6",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "viem": "2.58.13"
+  }
+}

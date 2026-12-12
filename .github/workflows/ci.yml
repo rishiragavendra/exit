@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - run: pnpm install --frozen-lockfile
+      - name: Contract tests (unit, fuzz, invariant)
+        working-directory: contracts
+        run: forge test
+      - name: Lint (strict TypeScript + secret scan)
+        run: node scripts/lint.mjs
+      - name: SDK unit tests
+        run: pnpm --filter @exit/sdk test
+      - name: API integration tests (spawns anvil)
+        run: pnpm --filter @exit/api test
+      - name: Production builds (main app, Exit Portal, Vercel output)
+        run: |
+          cp .env.example .env
+          node scripts/build-vercel.mjs web
+          node scripts/build-vercel.mjs exit

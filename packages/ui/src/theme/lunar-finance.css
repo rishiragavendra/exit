@@ -1,0 +1,23 @@
+/* Lunar Finance: warm ivory, ceramic, frosted glass and jade; soft studio light, natural shadows.
+   Colour tokens live in tokens.css; this file adds material treatments only. */
+[data-theme='lunar-finance'] .card {
+  border-color: var(--border);
+}
+[data-theme='lunar-finance'] .balance-card {
+  border-color: rgba(20, 92, 67, 0.12);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, var(--shadow-2);
+}
+[data-theme='lunar-finance'] .brand-dot {
+  color: #2fb37a;
+}
+[data-theme='lunar-finance'] .hero-object {
+  filter: drop-shadow(0 26px 34px rgba(60, 70, 50, 0.22));
+}
+[data-theme='lunar-finance'] .status-ok-icon {
+  background: radial-gradient(circle at 35% 30%, #3fa577, #145c43);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(20, 92, 67, 0.3);
+}
+[data-theme='lunar-finance'] .btn-secondary {
+  --btn-bg: var(--surface);
+}

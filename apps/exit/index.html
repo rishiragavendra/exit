@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="lunar-finance">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F4F3ED" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="EXIT Exit Portal: independent emergency access to your EXIT wallet." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>EXIT. Exit Portal</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('exit.portal.theme');
+          if (t === 'obsidian-vault' || t === 'lunar-finance') document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="portal" class="portal"></div>
+    <noscript>The Exit Portal needs JavaScript to use your backup passkey.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

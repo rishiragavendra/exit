@@ -1,0 +1,24 @@
+{
+  "name": "@exit/exit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent Exit Portal: separate origin, own passkey, no dependency on the main app or API.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@exit/config": "workspace:*",
+    "@exit/sdk": "workspace:*",
+    "@exit/ui": "workspace:*",
+    "@fontsource-variable/manrope": "5.3.2",
+    "viem": "2.58.13"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

@@ -1,0 +1,49 @@
+import { z } from 'zod';
+
+const hexKey = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{64}$/, 'must be a 0x-prefixed 32-byte hex private key');
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.coerce.number().int().positive().default(8787),
+  CHAIN_ID: z.coerce.number().int().refine((n) => n === 31337 || n === 84532, 'CHAIN_ID must be 31337 (local) or 84532 (Base Sepolia)'),
+  RPC_URL: z.string().url(),
+  /** Neon/Postgres URL. When absent, an embedded PGlite database is used at DATA_DIR. */
+  DATABASE_URL: z.string().optional(),
+  DATA_DIR: z.string().default('.data/pglite'),
+  VERIFIER_PRIVATE_KEY: hexKey,
+  RELAYER_PRIVATE_KEY: hexKey,
+  SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
+  APP_ORIGIN: z.string().url(),
+  EXIT_ORIGIN: z.string().url(),
+  /** Extra origins allowed to call the API (comma separated), e.g. a preview deployment. */
+  EXTRA_ORIGINS: z.string().default(''),
+  DEMO_SENDER: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true' || v === '1'),
+  SESSION_TTL_HOURS: z.coerce.number().int().positive().default(168),
+  COOKIE_SECURE: z.enum(['auto', 'true', 'false']).default('auto'),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+});
+
+export type Env = z.infer<typeof schema>;
+
+export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
+  const parsed = schema.safeParse(source);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Invalid API environment:\n${lines}\nCopy .env.example to .env or run "node scripts/setup.mjs".`);
+  }
+  if (parsed.data.VERIFIER_PRIVATE_KEY.toLowerCase() === parsed.data.RELAYER_PRIVATE_KEY.toLowerCase()) {
+    throw new Error('VERIFIER_PRIVATE_KEY and RELAYER_PRIVATE_KEY must be different keys.');
+  }
+  return parsed.data;
+}
+
+export function cookieSecure(env: Env): boolean {
+  if (env.COOKIE_SECURE === 'true') return true;
+  if (env.COOKIE_SECURE === 'false') return false;
+  return env.APP_ORIGIN.startsWith('https://');
+}

@@ -1,0 +1,21 @@
+/* Obsidian Vault: graphite, dark glass, brushed titanium, restrained emerald light.
+   Colour tokens live in tokens.css; this file adds material treatments only. */
+[data-theme='obsidian-vault'] .card {
+  backdrop-filter: saturate(120%);
+}
+[data-theme='obsidian-vault'] .balance-card {
+  border-color: rgba(82, 229, 170, 0.18);
+  box-shadow: 0 0 0 1px rgba(82, 229, 170, 0.04) inset, 0 30px 80px -30px rgba(82, 229, 170, 0.25), var(--shadow-2);
+}
+[data-theme='obsidian-vault'] .brand-dot {
+  color: var(--accent);
+  text-shadow: 0 0 18px rgba(82, 229, 170, 0.55);
+}
+[data-theme='obsidian-vault'] .hero-object {
+  filter: drop-shadow(0 30px 50px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 40px rgba(82, 229, 170, 0.12));
+}
+[data-theme='obsidian-vault'] .status-ok-icon {
+  background: radial-gradient(circle at 35% 30%, #6af0b9, #24a874);
+  color: #03150d;
+  box-shadow: 0 0 24px rgba(82, 229, 170, 0.45);
+}
