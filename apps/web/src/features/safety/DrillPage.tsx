@@ -116,7 +116,7 @@ export function DrillPage() {
             className="link"
             href={exitPortalUrl(config.exitOrigin, 'drill', { account: user.account, origin: window.location.origin })}
             target="_blank"
-            rel="noopener"
+            rel="opener"
             onClick={() => {
               startProof.current = status?.lastProofAt ?? 0;
               setWaiting(true);

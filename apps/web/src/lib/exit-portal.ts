@@ -5,7 +5,11 @@
  */
 export function exitPortalUrl(exitOrigin: string, route: 'register' | 'drill' | 'unlock' | 'withdraw', params: Record<string, string> = {}): string {
   const q = new URLSearchParams(params).toString();
-  return `${exitOrigin.replace(/\/$/, '')}/#/${route}${q ? `?${q}` : ''}`;
+  // A fresh query string forces the browser to fetch the portal page instead of reusing a cached copy,
+  // so the popup always runs with the portal's current headers (an old cached
+  // Cross-Origin-Opener-Policy would cut window.opener and break the key hand-back). The portal's
+  // router only reads the #fragment, so this value is ignored by the page itself.
+  return `${exitOrigin.replace(/\/$/, '')}/?v=${Date.now().toString(36)}#/${route}${q ? `?${q}` : ''}`;
 }
 
 export function openExitPortal(url: string): Window | null {

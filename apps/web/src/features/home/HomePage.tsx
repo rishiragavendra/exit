@@ -127,25 +127,35 @@ export function HomePage() {
               </span>
               <Icon name="chevronRight" className="icon chev" />
             </Link>
-            <a
-              className="access-row"
-              href={config && user?.account ? exitPortalUrl(config.exitOrigin, 'unlock', { account: user.account }) : '#'}
-              target="_blank"
-              rel="noopener"
-            >
-              <span className="icon-wrap">
-                <Icon name="key" />
-              </span>
-              <span>
-                <span className="t" style={{ display: 'block' }}>Independent backup access</span>
-                <span className="d">Separate exit site · For recovery &amp; withdrawal</span>
-              </span>
-              {status?.hasExitKey ? (
+            {status?.hasExitKey ? (
+              <a
+                className="access-row"
+                href={config && user?.account ? exitPortalUrl(config.exitOrigin, 'unlock', { account: user.account }) : '#'}
+                target="_blank"
+                rel="noopener"
+              >
+                <span className="icon-wrap">
+                  <Icon name="key" />
+                </span>
+                <span>
+                  <span className="t" style={{ display: 'block' }}>Independent backup access</span>
+                  <span className="d">Separate exit site · For recovery &amp; withdrawal</span>
+                </span>
                 <StatusBadge tone="success">Set up</StatusBadge>
-              ) : (
+              </a>
+            ) : (
+              // Setup must run through the in-app flow: it opens the portal as a popup it can hear back from.
+              <Link className="access-row" to="/safety/backup">
+                <span className="icon-wrap">
+                  <Icon name="key" />
+                </span>
+                <span>
+                  <span className="t" style={{ display: 'block' }}>Independent backup access</span>
+                  <span className="d">Separate exit site · For recovery &amp; withdrawal</span>
+                </span>
                 <StatusBadge tone="warning">Not set up</StatusBadge>
-              )}
-            </a>
+              </Link>
+            )}
           </div>
           {status?.pendingRecoveryAfter ? (
             <div style={{ marginTop: 12 }}>
