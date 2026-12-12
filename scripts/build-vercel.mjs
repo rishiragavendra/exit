@@ -34,14 +34,20 @@ function inlineScriptHashes(html) {
   return hashes.join(' ');
 }
 
-function securityHeaders(csp) {
+/**
+ * coop: the main app uses same-origin-allow-popups so the Exit Portal popup it opens stays reachable.
+ * The portal itself must send unsafe-none: a popup with any stricter COOP is moved to its own
+ * browsing-context group, which severs window.opener and breaks the postMessage hand-back of the
+ * backup key and the drill result.
+ */
+function securityHeaders(csp, coop = 'same-origin-allow-popups') {
   return {
     'Content-Security-Policy': csp,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), publickey-credentials-get=(self), publickey-credentials-create=(self)',
     'Strict-Transport-Security': 'max-age=31536000',
-    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+    'Cross-Origin-Opener-Policy': coop,
   };
 }
 
@@ -141,7 +147,7 @@ async function buildExit() {
       {
         version: 3,
         routes: [
-          { src: '/(.*)', headers: securityHeaders(csp), continue: true },
+          { src: '/(.*)', headers: securityHeaders(csp, 'unsafe-none'), continue: true },
           { handle: 'filesystem' },
           { src: '/(.*)', dest: '/index.html' },
         ],
