@@ -35,6 +35,9 @@ function restorePath(req: IncomingMessage) {
 function configProblems(e: unknown): string[] {
   const text = String(e instanceof Error ? e.message : e);
   if (text.includes('DATABASE_URL is required')) return ['DATABASE_URL: missing (connect the Neon Postgres integration, then redeploy)'];
+  if (text.includes('No EXIT contracts are recorded')) {
+    return ['contracts: none recorded for this CHAIN_ID. Run "node scripts/deploy-contracts.mjs --network base-sepolia", commit packages/config/src/deployments.json and push'];
+  }
   if (text.includes('must be different keys')) return ['VERIFIER_PRIVATE_KEY and RELAYER_PRIVATE_KEY must be different keys'];
   const lines = text.split('\n').filter((l) => l.startsWith('  - ')).map((l) => l.slice(4));
   return lines.length ? lines : ['startup failed: see the runtime logs (api.boot_failed)'];
