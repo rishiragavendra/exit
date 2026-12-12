@@ -4,24 +4,21 @@ import { claimEscrowAbi, exitAccountAbi, mockUsdcAbi } from '@exit/config';
 import { ClaimStatus, formatInrFromUsdc, formatUsdc, maskPhone, readClaim } from '@exit/sdk';
 import type { Deps, UserRow } from '../context';
 
-const CHUNK = 5_000n;
+/**
+ * Chain history is indexed incrementally into the chain_logs table instead of being re-read on every
+ * request. Public RPCs cap eth_getLogs ranges (Base Sepolia's public endpoint allows 200 blocks), so
+ * the indexer learns the allowed range from the RPC's error, scans in pieces of that size, and keeps a
+ * cursor so each request only scans blocks it has not seen yet.
+ */
 const MAX_LOOKBACK = 200_000n;
-
-async function getLogsChunked(
-  deps: Deps,
-  params: { address: Address; events?: readonly unknown[]; event?: unknown; args?: Record<string, unknown> },
-  fromBlock: bigint,
-  toBlock: bigint,
-): Promise<Log[]> {
-  const out: Log[] = [];
-  for (let start = fromBlock; start <= toBlock; start += CHUNK) {
-    const end = start + CHUNK - 1n > toBlock ? toBlock : start + CHUNK - 1n;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const logs = await deps.chain.publicClient.getLogs({ ...(params as any), fromBlock: start, toBlock: end });
-    out.push(...(logs as Log[]));
-  }
-  return out;
-}
+/** Base Sepolia's public RPC allows 200; providers with a lower cap are learned from their error. */
+const DEFAULT_RANGE = 200n;
+const MAX_CHUNKS_PER_CALL = 60;
+const CONCURRENCY = 8;
+/** Stop starting new waves after this long; the cursor keeps what finished, the next call continues. */
+const TIME_BUDGET_MS = 4_000;
+let logRange = DEFAULT_RANGE;
+let inflight: Promise<bigint> | null = null;
 
 const ACCOUNT_EVENTS = [
   'KeyAdded',
@@ -34,74 +31,182 @@ const ACCOUNT_EVENTS = [
   'RecoveryFinalized',
 ] as const;
 
-function startBlock(user: UserRow, latest: bigint): bigint {
-  const created = user.created_block != null ? BigInt(user.created_block) : latest > MAX_LOOKBACK ? latest - MAX_LOOKBACK : 0n;
-  const synced = user.events_synced_block != null ? BigInt(user.events_synced_block) + 1n : created;
-  const floor = latest > MAX_LOOKBACK ? latest - MAX_LOOKBACK : 0n;
-  return synced > floor ? synced : floor;
+const min = (a: bigint, b: bigint) => (a < b ? a : b);
+
+function rangeLimitFrom(err: unknown): bigint | null {
+  const e = err as { details?: string; shortMessage?: string; message?: string };
+  const msg = `${e?.details ?? ''} ${e?.shortMessage ?? ''} ${e?.message ?? String(err)}`;
+  const m = /limited to a (\d+) range/i.exec(msg) ?? /(?:block range|range) (?:is )?(?:limited|too large|exceeds?)[^\d]*(\d+)/i.exec(msg);
+  if (m) return BigInt(m[1]!);
+  return /block range|range too large|exceed.*range|too many blocks|query returned more than/i.test(msg) ? 0n : null;
 }
 
-/** Reads new account and token events since the last sync and stores them as deduplicated notifications. */
+type LogQuery = { address?: Address; events?: readonly unknown[]; event?: unknown };
+
+/** eth_getLogs over [from, to]; on a range-limit error it shrinks the learned range and splits. */
+async function getLogsAdaptive(deps: Deps, q: LogQuery, from: bigint, to: bigint): Promise<Log[]> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (await deps.chain.publicClient.getLogs({ ...(q as any), fromBlock: from, toBlock: to })) as Log[];
+  } catch (err) {
+    const limit = rangeLimitFrom(err);
+    if (limit === null || to <= from) throw err;
+    const span = to - from + 1n;
+    const next = limit > 0n ? min(limit, span - 1n) : span / 2n;
+    logRange = next > 0n ? next : 1n;
+    const out: Log[] = [];
+    for (let s = from; s <= to; s += logRange) out.push(...(await getLogsAdaptive(deps, q, s, min(s + logRange - 1n, to))));
+    return out;
+  }
+}
+
+function jsonArgs(args: unknown): string {
+  return JSON.stringify(args ?? {}, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+}
+
+async function readCursor(deps: Deps): Promise<bigint | null> {
+  const rows = await deps.db.query<{ block: string | number }>(`SELECT block FROM indexer_state WHERE name = 'logs'`);
+  return rows[0] ? BigInt(rows[0].block) : null;
+}
+
+/**
+ * Scans new blocks (token transfers + EXIT account events) into chain_logs and returns the last block
+ * that is fully indexed. Bounded per call; later calls continue where this one stopped.
+ */
+export function indexChain(deps: Deps): Promise<bigint> {
+  // One scan at a time per instance: parallel requests (notifications + activity) share it.
+  inflight ??= runIndex(deps).finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+async function runIndex(deps: Deps): Promise<bigint> {
+  const started = Date.now();
+  const latest = await deps.chain.publicClient.getBlockNumber({ cacheTime: 0 });
+  const cursor = await readCursor(deps);
+  const floor = latest > MAX_LOOKBACK ? latest - MAX_LOOKBACK : 0n;
+  const deployed = BigInt(deps.chain.deployment.blockNumber ?? 0);
+  let from = cursor != null ? cursor + 1n : deployed > floor ? deployed : floor;
+  if (from < floor) from = floor;
+  if (from > latest) return latest;
+
+  const token = deps.chain.deployment.token;
+  const transfer = getAbiItem({ abi: mockUsdcAbi, name: 'Transfer' });
+  const accountEvents = ACCOUNT_EVENTS.map((name) => getAbiItem({ abi: exitAccountAbi, name }));
+  const fetchRange = async (s: bigint, e: bigint) => {
+    const [t, acc] = await Promise.all([
+      getLogsAdaptive(deps, { address: token, event: transfer }, s, e),
+      getLogsAdaptive(deps, { events: accountEvents }, s, e),
+    ]);
+    return [...t, ...acc];
+  };
+
+  const collected: Log[] = [];
+  const target = min(latest, from + logRange * BigInt(MAX_CHUNKS_PER_CALL) - 1n);
+  const ranges: [bigint, bigint][] = [];
+  for (let s = from; s <= target; s += logRange) ranges.push([s, min(s + logRange - 1n, target)]);
+  // Waves run in order, so everything up to the last finished wave is contiguous and safe to record.
+  let done = from - 1n;
+  for (let i = 0; i < ranges.length; i += CONCURRENCY) {
+    if (i > 0 && Date.now() - started > TIME_BUDGET_MS) break;
+    const slice = ranges.slice(i, i + CONCURRENCY);
+    const wave = await Promise.all(slice.map(([s, e]) => fetchRange(s, e)));
+    for (const logs of wave) collected.push(...logs);
+    done = slice[slice.length - 1]![1];
+  }
+
+  for (const log of collected as (Log & { eventName?: string; args?: Record<string, unknown> })[]) {
+    if (!log.eventName || log.transactionHash == null || log.blockNumber == null) continue;
+    const a = log.args ?? {};
+    const isTransfer = log.eventName === 'Transfer';
+    await deps.db.query(
+      `INSERT INTO chain_logs (tx_hash, log_index, block_number, address, event, from_addr, to_addr, args)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (tx_hash, log_index) DO NOTHING`,
+      [
+        log.transactionHash,
+        log.logIndex ?? 0,
+        log.blockNumber.toString(),
+        log.address.toLowerCase(),
+        log.eventName,
+        isTransfer ? String(a.from ?? '').toLowerCase() : null,
+        isTransfer ? String(a.to ?? '').toLowerCase() : null,
+        jsonArgs(a),
+      ],
+    );
+  }
+  await deps.db.query(
+    `INSERT INTO indexer_state (name, block) VALUES ('logs', $1)
+     ON CONFLICT (name) DO UPDATE SET block = GREATEST(indexer_state.block, EXCLUDED.block)`,
+    [done.toString()],
+  );
+  return done;
+}
+
+interface StoredLog {
+  tx_hash: string;
+  log_index: number;
+  block_number: string | number;
+  address: string;
+  event: string;
+  from_addr: string | null;
+  to_addr: string | null;
+  args: string;
+}
+
+/** Turns newly indexed account and token events into deduplicated notifications. */
 export async function syncNotifications(deps: Deps, user: UserRow): Promise<void> {
   if (!user.account) return;
-  const account = user.account as Address;
-  const latest = await deps.chain.publicClient.getBlockNumber({ cacheTime: 0 });
-  const from = startBlock(user, latest);
-  if (from > latest) return;
-  const accountLogs = await getLogsChunked(
-    deps,
-    { address: account, events: ACCOUNT_EVENTS.map((name) => getAbiItem({ abi: exitAccountAbi, name })) },
-    from,
-    latest,
-  );
-  const incoming = await getLogsChunked(
-    deps,
-    { address: deps.chain.deployment.token, event: getAbiItem({ abi: mockUsdcAbi, name: 'Transfer' }), args: { to: account } },
-    from,
-    latest,
+  const acct = user.account.toLowerCase();
+  const indexed = await indexChain(deps);
+  const created = user.created_block != null ? BigInt(user.created_block) : 0n;
+  const from = user.events_synced_block != null ? BigInt(user.events_synced_block) + 1n : created;
+  if (from > indexed) return;
+  const logs = await deps.db.query<StoredLog>(
+    `SELECT * FROM chain_logs
+      WHERE block_number >= $1 AND block_number <= $2
+        AND ((address = $3 AND event <> 'Transfer') OR (event = 'Transfer' AND address = $4 AND to_addr = $3))
+      ORDER BY block_number, log_index`,
+    [from.toString(), indexed.toString(), acct, deps.chain.deployment.token.toLowerCase()],
   );
   const items: { ref: string; kind: string; title: string; body: string; tx: Hex | null }[] = [];
-  for (const log of accountLogs as (Log & { eventName?: string; args?: Record<string, unknown> })[]) {
-    const ref = `${log.transactionHash}:${log.logIndex}`;
-    const a = log.args ?? {};
-    switch (log.eventName) {
+  for (const log of logs) {
+    const ref = `${log.tx_hash}:${log.log_index}`;
+    const tx = log.tx_hash as Hex;
+    const a = JSON.parse(log.args) as Record<string, string | undefined>;
+    switch (log.event) {
       case 'KeyAdded':
-        if (Number(a.role) === 2) items.push({ ref, kind: 'backup', title: 'Backup access registered', body: 'Your independent backup key is now registered. Check it once to raise your daily limit.', tx: log.transactionHash });
-        else if (Number(a.index) > 0) items.push({ ref, kind: 'security', title: 'New everyday key added', body: 'A new device key was added to your wallet.', tx: log.transactionHash });
+        if (Number(a.role) === 2) items.push({ ref, kind: 'backup', title: 'Backup access registered', body: 'Your independent backup key is now registered. Check it once to raise your daily limit.', tx });
+        else if (Number(a.index) > 0) items.push({ ref, kind: 'security', title: 'New everyday key added', body: 'A new device key was added to your wallet.', tx });
         break;
       case 'ExitKeyPending':
-        items.push({ ref, kind: 'security', title: 'Backup registration waiting', body: 'Backup access will activate after the safety delay. If this was not you, cancel it in Safety Centre.', tx: log.transactionHash });
+        items.push({ ref, kind: 'security', title: 'Backup registration waiting', body: 'Backup access will activate after the safety delay. If this was not you, cancel it in Safety Centre.', tx });
         break;
       case 'ExitProven':
-        items.push({ ref, kind: 'backup', title: 'Backup checked', body: 'Your backup access worked. Your higher daily limit is active.', tx: log.transactionHash });
+        items.push({ ref, kind: 'backup', title: 'Backup checked', body: 'Your backup access worked. Your higher daily limit is active.', tx });
         break;
       case 'ProofReset':
-        items.push({ ref, kind: 'security', title: 'Check your backup again', body: `Your backup check was reset (${String(a.reason ?? 'key change')}). Your daily limit is back to the starter amount.`, tx: log.transactionHash });
+        items.push({ ref, kind: 'security', title: 'Check your backup again', body: `Your backup check was reset (${String(a.reason ?? 'key change')}). Your daily limit is back to the starter amount.`, tx });
         break;
       case 'RecoveryStarted':
-        items.push({ ref, kind: 'alert', title: 'New phone request', body: 'Someone asked to move this wallet to a new phone. If this was not you, cancel it now in Safety Centre.', tx: log.transactionHash });
+        items.push({ ref, kind: 'alert', title: 'New phone request', body: 'Someone asked to move this wallet to a new phone. If this was not you, cancel it now in Safety Centre.', tx });
         break;
       case 'RecoveryCancelled':
-        items.push({ ref, kind: 'security', title: 'New phone request cancelled', body: 'The request was cancelled. Payments are active again.', tx: log.transactionHash });
+        items.push({ ref, kind: 'security', title: 'New phone request cancelled', body: 'The request was cancelled. Payments are active again.', tx });
         break;
       case 'RecoveryFinalized':
-        items.push({ ref, kind: 'alert', title: 'Wallet moved to a new phone', body: 'Old everyday keys were quarantined. Check your backup again to restore the higher limit.', tx: log.transactionHash });
+        items.push({ ref, kind: 'alert', title: 'Wallet moved to a new phone', body: 'Old everyday keys were quarantined. Check your backup again to restore the higher limit.', tx });
         break;
       case 'KeyQuarantined':
-        items.push({ ref, kind: 'security', title: 'Old device key quarantined', body: 'An old everyday key can no longer sign for this wallet.', tx: log.transactionHash });
+        items.push({ ref, kind: 'security', title: 'Old device key quarantined', body: 'An old everyday key can no longer sign for this wallet.', tx });
         break;
+      case 'Transfer': {
+        const v = BigInt(a.amount ?? '0');
+        if (v === 0n) break;
+        items.push({ ref, kind: 'payment', title: `You received ${formatInrFromUsdc(v)}`, body: `${formatUsdc(v)} test USDC arrived in your wallet.`, tx });
+        break;
+      }
     }
-  }
-  for (const log of incoming as (Log & { args?: { from?: Address; amount?: bigint } })[]) {
-    const v = log.args?.amount ?? 0n;
-    if (v === 0n) continue;
-    items.push({
-      ref: `${log.transactionHash}:${log.logIndex}`,
-      kind: 'payment',
-      title: `You received ${formatInrFromUsdc(v)}`,
-      body: `${formatUsdc(v)} test USDC arrived in your wallet.`,
-      tx: log.transactionHash,
-    });
   }
   for (const n of items) {
     await deps.db.query(
@@ -110,7 +215,7 @@ export async function syncNotifications(deps: Deps, user: UserRow): Promise<void
       [randomUUID(), user.id, n.ref, n.kind, n.title, n.body, n.tx],
     );
   }
-  await deps.db.query(`UPDATE users SET events_synced_block = $1 WHERE id = $2`, [latest.toString(), user.id]);
+  await deps.db.query(`UPDATE users SET events_synced_block = $1 WHERE id = $2`, [indexed.toString(), user.id]);
 }
 
 export interface ActivityItem {
@@ -128,24 +233,30 @@ export interface ActivityItem {
 export async function readActivity(deps: Deps, user: UserRow, limit = 50): Promise<ActivityItem[]> {
   if (!user.account) return [];
   const account = user.account as Address;
-  const latest = await deps.chain.publicClient.getBlockNumber({ cacheTime: 0 });
-  const from = user.created_block != null ? BigInt(user.created_block) : latest > MAX_LOOKBACK ? latest - MAX_LOOKBACK : 0n;
-  const floor = latest > MAX_LOOKBACK ? latest - MAX_LOOKBACK : 0n;
-  const start = from > floor ? from : floor;
-  const transfer = getAbiItem({ abi: mockUsdcAbi, name: 'Transfer' });
-  const token = deps.chain.deployment.token;
-  const [ins, outs] = await Promise.all([
-    getLogsChunked(deps, { address: token, event: transfer, args: { to: account } }, start, latest),
-    getLogsChunked(deps, { address: token, event: transfer, args: { from: account } }, start, latest),
-  ]);
-  type TLog = Log & { args: { from: Address; to: Address; amount: bigint } };
-  const rows = [
-    ...(ins as TLog[]).map((l) => ({ l, direction: 'in' as const, cp: l.args.from })),
-    ...(outs as TLog[]).map((l) => ({ l, direction: 'out' as const, cp: l.args.to })),
-  ]
-    .filter((r) => r.l.args.amount > 0n)
-    .sort((a, b) => Number((b.l.blockNumber ?? 0n) - (a.l.blockNumber ?? 0n)) || (b.l.logIndex ?? 0) - (a.l.logIndex ?? 0))
-    .slice(0, limit);
+  const acct = account.toLowerCase();
+  try {
+    await indexChain(deps);
+  } catch (e) {
+    // Show what is already indexed rather than failing the whole view.
+    deps.log.warn('activity.index_failed', { err: String(e).slice(0, 500) });
+  }
+  const created = user.created_block != null ? BigInt(user.created_block) : 0n;
+  const stored = await deps.db.query<StoredLog>(
+    `SELECT * FROM chain_logs
+      WHERE event = 'Transfer' AND address = $1 AND (from_addr = $2 OR to_addr = $2) AND block_number >= $3
+      ORDER BY block_number DESC, log_index DESC LIMIT $4`,
+    [deps.chain.deployment.token.toLowerCase(), acct, created.toString(), limit * 2],
+  );
+  type TLog = { transactionHash: Hex; logIndex: number; blockNumber: bigint; args: { from: Address; to: Address; amount: bigint } };
+  const rows: { l: TLog; direction: 'in' | 'out'; cp: Address }[] = [];
+  for (const s of stored) {
+    const a = JSON.parse(s.args) as { from: Address; to: Address; amount: string };
+    const l: TLog = { transactionHash: s.tx_hash as Hex, logIndex: Number(s.log_index), blockNumber: BigInt(s.block_number), args: { from: a.from, to: a.to, amount: BigInt(a.amount ?? '0') } };
+    if (l.args.amount <= 0n) continue;
+    if (s.to_addr === acct) rows.push({ l, direction: 'in', cp: a.from });
+    if (s.from_addr === acct) rows.push({ l, direction: 'out', cp: a.to });
+  }
+  rows.splice(limit);
 
   const blockTimes = new Map<bigint, number>();
   for (const r of rows) {

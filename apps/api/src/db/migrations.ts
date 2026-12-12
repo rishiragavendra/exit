@@ -68,4 +68,29 @@ export const MIGRATIONS: { id: string; statements: string[] }[] = [
       )`,
     ],
   },
+  {
+    // Public RPCs cap eth_getLogs ranges (Base Sepolia: 200 blocks), so chain history is indexed once,
+    // incrementally, into chain_logs; activity and notifications read from the database.
+    id: '002_chain_index',
+    statements: [
+      `CREATE TABLE IF NOT EXISTS chain_logs (
+        tx_hash TEXT NOT NULL,
+        log_index INTEGER NOT NULL,
+        block_number BIGINT NOT NULL,
+        address TEXT NOT NULL,
+        event TEXT NOT NULL,
+        from_addr TEXT,
+        to_addr TEXT,
+        args TEXT NOT NULL,
+        PRIMARY KEY (tx_hash, log_index)
+      )`,
+      `CREATE INDEX IF NOT EXISTS chain_logs_address_idx ON chain_logs(address, block_number)`,
+      `CREATE INDEX IF NOT EXISTS chain_logs_from_idx ON chain_logs(from_addr, block_number)`,
+      `CREATE INDEX IF NOT EXISTS chain_logs_to_idx ON chain_logs(to_addr, block_number)`,
+      `CREATE TABLE IF NOT EXISTS indexer_state (
+        name TEXT PRIMARY KEY,
+        block BIGINT NOT NULL
+      )`,
+    ],
+  },
 ];
