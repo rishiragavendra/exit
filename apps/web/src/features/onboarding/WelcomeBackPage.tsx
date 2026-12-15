@@ -37,7 +37,7 @@ export function WelcomeBackPage() {
         <Icon name="phone" />
       </div>
       <h1 className="center">Welcome back{user?.displayName ? `, ${user.displayName}` : ''}.</h1>
-      <p className="lead center">Your number already has a wallet. Is your passkey on this device?</p>
+      <p className="lead center">Your account already has a wallet. Is your passkey on this device?</p>
       <div className="access-list">
         <button className="access-row" onClick={usePasskey} disabled={busy}>
           <span className="icon-wrap">
@@ -45,7 +45,7 @@ export function WelcomeBackPage() {
           </span>
           <span>
             <span className="t" style={{ display: 'block' }}>Yes, use my passkey</span>
-            <span className="d">Same phone, or a passkey synced to this device</span>
+            <span className="d">Unlock with your device PIN, fingerprint or face</span>
           </span>
           <Icon name="chevronRight" className="icon chev" />
         </button>
@@ -60,6 +60,9 @@ export function WelcomeBackPage() {
           <Icon name="chevronRight" className="icon chev" />
         </button>
       </div>
+      <p className="hint center" style={{ margin: 0 }}>
+        <b>Prefer your PIN?</b> On Windows, choose <b>More choices → PIN</b> in the Windows Security window. On a phone, use your screen-lock PIN or pattern.
+      </p>
       {error ? <Alert tone="warning">{error}</Alert> : null}
       <p className="hint center">Lost everything? Your backup access on the Exit Portal still works if you set it up earlier.</p>
       <Button variant="ghost" onClick={() => navigate('/home')}>

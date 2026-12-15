@@ -4,6 +4,7 @@ import { PageHead } from '../../components/common';
 const FAQ = [
   ['Is this real money?', 'No. EXIT runs on a test network with test USDC that has no value. Sign-in uses a real one-time code sent to your email. Phone numbers are in test mode: they are not verified by SMS yet.'],
   ['Who holds my money?', 'Your wallet is a smart contract controlled by your passkeys. EXIT\'s server pays network fees and checks email codes, but it cannot sign payments for you.'],
+  ['Can I use my PIN instead of my fingerprint?', 'Yes. Your passkey unlocks with whatever your device uses: PIN, fingerprint or face. On Windows, choose "More choices", then "PIN", in the Windows Security window (set a PIN first in Settings > Accounts > Sign-in options). On a phone, use your screen-lock PIN or pattern. If the window only offers a security key or a phone, the passkey is not saved on this device: use the device that created it, or "This is a new phone".'],
   ['What is backup access?', 'A second passkey on a separate EXIT website (the Exit Portal). It can withdraw everything even if this app or its server is gone.'],
   ['Why is my daily limit low?', 'New wallets start at 25 test USDC per day. After you check your backup once, the network raises it to 250 for 90 days.'],
   ['I lost my phone. What now?', 'If you set up backup access, open the Exit Portal and withdraw or cancel any unwanted request. Otherwise sign in on a new phone and make a new-phone request; it completes after a safety delay unless cancelled.'],

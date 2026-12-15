@@ -70,6 +70,9 @@ export async function createPasskey(opts: {
   try {
     cred = (await navigator.credentials.create({
       publicKey: {
+        // Prefer this device's own unlock (Windows Hello PIN / fingerprint / face, or the phone's screen
+        // lock) over the external security-key screen. A hint only: people can still pick a phone or key.
+        hints: ['client-device'],
         rp: { id: opts.rpId, name: opts.rpName },
         user: { id: opts.userHandle as BufferSource, name: opts.userName, displayName: opts.userDisplayName },
         challenge: randomBytes(32) as BufferSource,
@@ -81,7 +84,7 @@ export async function createPasskey(opts: {
           type: 'public-key' as const,
           id: base64UrlDecode(id) as BufferSource,
         })),
-      },
+      } as PublicKeyCredentialCreationOptions,
     })) as PublicKeyCredential | null;
   } catch (e) {
     throw mapError(e);
@@ -117,6 +120,8 @@ export async function signWithPasskey(opts: {
   try {
     cred = (await navigator.credentials.get({
       publicKey: {
+        // Same preference when signing: this device's PIN / fingerprint / face first.
+        hints: ['client-device'],
         rpId: opts.rpId,
         challenge: opts.challenge as BufferSource,
         userVerification: 'required',
@@ -125,7 +130,7 @@ export async function signWithPasskey(opts: {
           type: 'public-key' as const,
           id: base64UrlDecode(id) as BufferSource,
         })),
-      },
+      } as PublicKeyCredentialRequestOptions,
     })) as PublicKeyCredential | null;
   } catch (e) {
     throw mapError(e);
