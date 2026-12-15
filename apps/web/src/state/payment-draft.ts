@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
-/** Send-money draft. Lives outside the router and theme, so switching themes never clears it. */
+/**
+ * Send-money draft. Lives outside the router and theme, so switching themes or going Send -> Review ->
+ * Send never clears it. Memory only: a page refresh starts a fresh, empty form. (A request link keeps
+ * its recipient and amount in the URL, so it fills in again after a refresh.)
+ */
 export interface PaymentDraft {
   phone: string;
   inr: string;
@@ -9,38 +13,24 @@ export interface PaymentDraft {
   request?: { phone: string; inr: string | null } | null;
 }
 
-const KEY = 'exit.payment-draft';
 const empty: PaymentDraft = { phone: '', inr: '', note: '', request: null };
-let current: PaymentDraft = load();
+let current: PaymentDraft = empty;
 const listeners = new Set<() => void>();
 
-function load(): PaymentDraft {
-  try {
-    const raw = sessionStorage.getItem(KEY);
-    if (raw) return { ...empty, ...JSON.parse(raw) };
-  } catch {
-    // ignore
-  }
-  return empty;
+// Older builds kept the draft in sessionStorage; drop any leftover so it cannot come back.
+try {
+  sessionStorage.removeItem('exit.payment-draft');
+} catch {
+  // ignore
 }
 
 export function setDraft(patch: Partial<PaymentDraft>) {
   current = { ...current, ...patch };
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(current));
-  } catch {
-    // ignore
-  }
   listeners.forEach((l) => l());
 }
 
 export function clearDraft() {
   current = empty;
-  try {
-    sessionStorage.removeItem(KEY);
-  } catch {
-    // ignore
-  }
   listeners.forEach((l) => l());
 }
 

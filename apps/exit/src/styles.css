@@ -147,3 +147,16 @@ details summary {
   font-weight: 700;
   font-size: 14px;
 }
+
+/* A text cursor only belongs in fields you can type in (also hides it under Chrome caret browsing, F7). */
+html {
+  caret-color: transparent;
+}
+input,
+textarea,
+select {
+  caret-color: auto;
+}
+input[readonly] {
+  caret-color: transparent;
+}

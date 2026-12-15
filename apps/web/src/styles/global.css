@@ -9,6 +9,22 @@
   min-height: 100dvh;
 }
 
+/* A text cursor only belongs in fields you can type in. Clicking plain text (or Chrome's caret
+   browsing mode, F7) must not show a blinking cursor anywhere else. */
+html {
+  caret-color: transparent;
+}
+input,
+textarea,
+select,
+[contenteditable]:not([contenteditable='false']) {
+  caret-color: auto;
+}
+input[readonly],
+textarea[readonly] {
+  caret-color: transparent;
+}
+
 .testnet-ribbon {
   position: fixed;
   right: 14px;

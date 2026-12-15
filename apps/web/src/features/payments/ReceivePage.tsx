@@ -4,6 +4,7 @@ import { Alert, Button, Card, Icon } from '@exit/ui';
 import { parseInrToPaise, prettyPhone } from '@exit/sdk';
 import { PageHead, Toast, useCopy } from '../../components/common';
 import { useSession } from '../../state/session';
+import { publicAppOrigin } from '../../lib/public-origin';
 import { shareOrCopy } from './payments';
 
 export function ReceivePage() {
@@ -31,7 +32,7 @@ export function ReceivePage() {
   }
   // +91 numbers go as national digits (the Send form shows +91); others keep their + country code.
   const toParam = user.phone?.startsWith('+91') ? user.phone.slice(3) : (user.phone ?? '');
-  const requestLink = `${window.location.origin}/send?to=${encodeURIComponent(toParam)}${amount && amountOk ? `&amount=${encodeURIComponent(amount)}` : ''}`;
+  const requestLink = `${publicAppOrigin(config)}/send?to=${encodeURIComponent(toParam)}${amount && amountOk ? `&amount=${encodeURIComponent(amount)}` : ''}`;
 
   return (
     <div style={{ maxWidth: 1040, marginInline: 'auto' }}>

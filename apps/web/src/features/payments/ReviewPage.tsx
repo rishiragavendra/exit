@@ -25,6 +25,7 @@ import { api, errorMessage } from '../../lib/api';
 import { useAppSigner, type SignPhase } from '../../lib/signer';
 import { clearDraft, usePaymentDraft } from '../../state/payment-draft';
 import { useSession } from '../../state/session';
+import { publicAppOrigin } from '../../lib/public-origin';
 import { useWallet } from '../../state/wallet';
 import { sentLinks, shareOrCopy } from './payments';
 
@@ -85,7 +86,7 @@ export function ReviewPage() {
         const claimId = newClaimId();
         const secret = newLinkSecret();
         const idHash = computeIdHash(phone, secret);
-        pendingLink = { claimId, link: buildClaimLink(window.location.origin, claimId, secret) };
+        pendingLink = { claimId, link: buildClaimLink(publicAppOrigin(config), claimId, secret) };
         callData = encodeExecuteApp([escrowApproveCall(token, escrow, amount), escrowDepositCall(escrow, claimId, amount, idHash)]);
       }
       const r = await sign(callData, setPhase);
