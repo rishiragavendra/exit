@@ -12,6 +12,8 @@ export function ReceivePage() {
   const [amount, setAmount] = useState('');
   const [msg, copy, clear] = useCopy();
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  // Wide screens show the address and QR next to the request card instead of leaving half the page empty.
+  const [wide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1101px)').matches);
 
   useEffect(() => {
     if (!user?.account) return;
@@ -32,41 +34,43 @@ export function ReceivePage() {
   const requestLink = `${window.location.origin}/send?to=${encodeURIComponent(toParam)}${amount && amountOk ? `&amount=${encodeURIComponent(amount)}` : ''}`;
 
   return (
-    <div className="narrow">
+    <div style={{ maxWidth: 1040, marginInline: 'auto' }}>
       <PageHead title="Receive money" back="/home" />
-      <div className="stack">
-        <Card>
-          <div className="stack center">
-            <div className="muted" style={{ fontWeight: 700 }}>People can pay your number</div>
-            <div style={{ fontSize: 28, fontWeight: 800 }} className="tabular">
-              {prettyPhone(user.phone)}
-            </div>
-            <div className="hint">EXIT users send straight to your wallet. Anyone else's payment arrives as a link you claim.</div>
-          </div>
-        </Card>
-        <Card>
-          <div className="stack">
-            <div style={{ fontWeight: 750 }}>Request a payment</div>
-            <div className="amount-box">
-              <div className="amount-input">
-                <span aria-hidden="true">₹</span>
-                <input inputMode="decimal" placeholder="Amount (optional)" aria-label="Amount to request" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} style={{ fontSize: 28 }} />
+      <div className="split">
+        <div className="stack">
+          <Card>
+            <div className="stack center">
+              <div className="muted" style={{ fontWeight: 700 }}>People can pay your number</div>
+              <div style={{ fontSize: 28, fontWeight: 800 }} className="tabular">
+                {prettyPhone(user.phone)}
               </div>
+              <div className="hint">EXIT users send straight to your wallet. Anyone else's payment arrives as a link you claim.</div>
             </div>
-            {!amountOk ? <span className="error-text">Enter an amount like 1,500</span> : null}
-            <Button
-              icon="share"
-              onClick={async () => {
-                const r = await shareOrCopy(requestLink, 'Pay me on EXIT');
-                setShareMsg(r === 'copied' ? 'Request link copied' : r === 'shared' ? 'Shared' : 'Copy failed');
-              }}
-              disabled={!amountOk}
-            >
-              Share request link
-            </Button>
-          </div>
-        </Card>
-        <details className="advanced card card-tight">
+          </Card>
+          <Card>
+            <div className="stack">
+              <div style={{ fontWeight: 750 }}>Request a payment</div>
+              <div className="amount-box">
+                <div className="amount-input">
+                  <span aria-hidden="true">₹</span>
+                  <input inputMode="decimal" placeholder="Amount (optional)" aria-label="Amount to request" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} style={{ fontSize: 28 }} />
+                </div>
+              </div>
+              {!amountOk ? <span className="error-text">Enter an amount like 1,500</span> : null}
+              <Button
+                icon="share"
+                onClick={async () => {
+                  const r = await shareOrCopy(requestLink, 'Pay me on EXIT');
+                  setShareMsg(r === 'copied' ? 'Request link copied' : r === 'shared' ? 'Shared' : 'Copy failed');
+                }}
+                disabled={!amountOk}
+              >
+                Share request link
+              </Button>
+            </div>
+          </Card>
+        </div>
+        <details className="advanced card card-tight" open={wide}>
           <summary>Advanced: wallet address (testnet)</summary>
           <div className="stack" style={{ marginTop: 12 }}>
             {qr ? (

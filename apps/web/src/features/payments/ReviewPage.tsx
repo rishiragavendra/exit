@@ -226,7 +226,8 @@ export function ReviewPage() {
           Confirm payment
         </Button>
         <p className="hint center" style={{ margin: 0 }}>
-          You'll confirm with your fingerprint, face or PIN. <Link className="link" to="/send">Change</Link>
+          You'll confirm with your fingerprint, face or PIN.{' '}
+          {draft.request?.inr ? <span className="muted">Amount set by the payment request.</span> : <Link className="link" to="/send">Change</Link>}
         </p>
         <div className="row" style={{ justifyContent: 'center', gap: 6 }}>
           <Icon name="lock" size={14} />

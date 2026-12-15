@@ -3,7 +3,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AppEnv, Deps, SessionInfo, UserRow } from '../context';
 import { cookieSecure } from '../env';
-import { forbidden, unauthorized } from '../errors';
+import { ApiError, forbidden, unauthorized } from '../errors';
 
 export function cookieName(deps: Deps): string {
   return cookieSecure(deps.env) ? '__Host-exit_session' : 'exit_session';
@@ -110,7 +110,7 @@ export function requirePhone(c: Context<AppEnv>): SessionInfo & { user: UserRow 
 /** Step-up check: sensitive actions need an OTP verified in the last `maxAgeSec` seconds. */
 export function requireRecentOtp(s: SessionInfo, maxAgeSec = 600): void {
   if (Date.now() - s.otpVerifiedAt.getTime() > maxAgeSec * 1000) {
-    throw unauthorized('For your safety, sign in again with your email code to continue.');
+    throw new ApiError(401, 'reauth_required', 'For your safety, sign in again with your email code to continue.');
   }
 }
 

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Button } from '@exit/ui';
 import { FlowLayout } from '../../layouts/FlowLayout';
-import { api, errorMessage } from '../../lib/api';
+import { api, errorMessage, signedOutNotice } from '../../lib/api';
 import { useSession } from '../../state/session';
 import { emailTicket, looksLikeEmail, type EmailTicket } from './onboarding';
 
@@ -13,6 +13,8 @@ export function EmailPage() {
   const [email, setEmail] = useState(() => emailTicket.load()?.email ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [wasSignedOut] = useState(() => signedOutNotice.peek());
+  useEffect(() => signedOutNotice.clear(), []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -42,6 +44,11 @@ export function EmailPage() {
         </>
       }
     >
+      {wasSignedOut ? (
+        <Alert tone="info" title="You were signed out">
+          Your session ended (it expired or was signed out from another device). Sign in again with your email.
+        </Alert>
+      ) : null}
       <h1>Let's get started.</h1>
       <p className="lead">Enter your email. We'll send you a one-time code. New here or coming back, it's the same step.</p>
       <form id="email-form" onSubmit={submit} className="stack" noValidate>

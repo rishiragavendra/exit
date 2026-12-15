@@ -381,6 +381,10 @@ textarea {
 /* -------------------------------------------------------- theme switcher */
 .theme-switch {
   display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
+  align-self: flex-start;
   padding: 4px;
   gap: 4px;
   border-radius: var(--radius-pill);

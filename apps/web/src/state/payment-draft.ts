@@ -5,10 +5,12 @@ export interface PaymentDraft {
   phone: string;
   inr: string;
   note: string;
+  /** Opened from someone's payment request link: the recipient (and the amount, if the link set one) are fixed. */
+  request?: { phone: string; inr: string | null } | null;
 }
 
 const KEY = 'exit.payment-draft';
-const empty: PaymentDraft = { phone: '', inr: '', note: '' };
+const empty: PaymentDraft = { phone: '', inr: '', note: '', request: null };
 let current: PaymentDraft = load();
 const listeners = new Set<() => void>();
 

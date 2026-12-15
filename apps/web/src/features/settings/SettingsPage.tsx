@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, Icon, StatusBadge, ThemeSwitcher, useTheme } from '@exit/ui';
 import { formatDuration, prettyPhone, rateLabel } from '@exit/sdk';
@@ -14,21 +14,35 @@ export function SettingsPage() {
   const { user, config, setUser, signOut } = useSession();
   const { theme } = useTheme();
   const [name, setName] = useState(user?.displayName ?? '');
+  const [editing, setEditing] = useState(false);
+  const [savingName, setSavingName] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, copy, clear] = useCopy();
   if (!user || !config) return null;
   const d = config.deployment;
 
-  const saveName = async () => {
+  const saveName = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!name.trim()) return;
     setError(null);
+    setSavingName(true);
     try {
-      const r = await api<{ user: User }>('/auth/profile', { body: { displayName: name } });
+      const r = await api<{ user: User }>('/auth/profile', { body: { displayName: name.trim() } });
       setUser(r.user);
+      setName(r.user.displayName ?? '');
       setSaved('Name saved');
-    } catch (e) {
-      setError(errorMessage(e));
+      setEditing(false);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSavingName(false);
     }
+  };
+  const cancelEdit = () => {
+    setName(user.displayName ?? '');
+    setError(null);
+    setEditing(false);
   };
 
   return (
@@ -40,20 +54,54 @@ export function SettingsPage() {
             <Icon name="user" /> Profile
           </h2>
           <div className="stack">
-            <div className="field">
-              <label className="field-label" htmlFor="dn">
-                Name
-              </label>
-              <div className="row">
-                <input id="dn" className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-                <Button variant="secondary" onClick={saveName} disabled={!name.trim()}>
-                  Save
-                </Button>
+            {editing ? (
+              <form className="field" onSubmit={saveName}>
+                <label className="field-label" htmlFor="dn">
+                  Name
+                </label>
+                <input
+                  id="dn"
+                  className="input"
+                  value={name}
+                  maxLength={40}
+                  autoFocus
+                  onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') cancelEdit();
+                  }}
+                />
+                <div className="row" style={{ gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+                  <Button type="submit" loading={savingName} disabled={!name.trim() || name.trim() === (user.displayName ?? '')}>
+                    Save
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={cancelEdit} disabled={savingName}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="spread" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <span className="muted">Name</span>
+                <span className="row" style={{ gap: 10, minWidth: 0 }}>
+                  <b style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{user.displayName ?? 'Not set'}</b>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="edit"
+                    aria-label="Edit name"
+                    onClick={() => {
+                      setName(user.displayName ?? '');
+                      setEditing(true);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                </span>
               </div>
-            </div>
+            )}
             <div className="spread" style={{ gap: 8, flexWrap: 'wrap' }}>
               <span className="muted">Email (sign-in &amp; alerts)</span>
-              <span>
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                 <b>{user.email ?? 'Not added'}</b> {user.emailVerified ? <StatusBadge tone="success">Verified</StatusBadge> : null}
               </span>
             </div>

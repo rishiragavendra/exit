@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { PublicClient } from 'viem';
 import { makePublicClient } from '@exit/sdk';
-import { api, ApiFailure } from '../lib/api';
+import { api, ApiFailure, SIGNED_OUT_EVENT, signedOutNotice } from '../lib/api';
 import type { PublicConfig, User } from '../lib/types';
 
 type Status = 'loading' | 'ready' | 'api-down';
@@ -44,6 +44,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [attempt]);
+
+  // The session ended server-side: switch to the signed-out state everywhere.
+  useEffect(() => {
+    const onSignedOut = () => {
+      setUser((u) => {
+        if (u) signedOutNotice.set();
+        return null;
+      });
+    };
+    window.addEventListener(SIGNED_OUT_EVENT, onSignedOut);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
+  }, []);
+
+  // Coming back to this tab: re-check who is signed in (another tab or device may have changed it).
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      api<{ user: User | null }>('/auth/me')
+        .then((me) =>
+          setUser((u) => {
+            if (u && !me.user) signedOutNotice.set();
+            if (!me.user) return null;
+            return u && u.id === me.user.id && JSON.stringify(u) === JSON.stringify(me.user) ? u : me.user;
+          }),
+        )
+        .catch(() => undefined);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [status]);
 
   const publicClient = useMemo(() => (config ? makePublicClient(config.chainId, config.rpcUrl) : null), [config]);
 

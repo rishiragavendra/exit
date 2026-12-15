@@ -1,5 +1,33 @@
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
+/** Fired when the server reports that this browser's session is no longer valid. */
+export const SIGNED_OUT_EVENT = 'exit:signed-out';
+
+/** One-time notice for the sign-in page after a session ended on its own. */
+export const signedOutNotice = {
+  set() {
+    try {
+      sessionStorage.setItem('exit.signed-out', '1');
+    } catch {
+      // ignore
+    }
+  },
+  peek(): boolean {
+    try {
+      return sessionStorage.getItem('exit.signed-out') === '1';
+    } catch {
+      return false;
+    }
+  },
+  clear() {
+    try {
+      sessionStorage.removeItem('exit.signed-out');
+    } catch {
+      // ignore
+    }
+  },
+};
+
 export class ApiFailure extends Error {
   constructor(
     public readonly status: number,
@@ -37,6 +65,11 @@ export async function api<T>(path: string, opts: { method?: 'GET' | 'POST'; body
     json = null;
   }
   if (!res.ok) {
+    // The session ended (expired, signed out here or from another device): tell the app so it shows the
+    // signed-out state instead of a page that still looks signed in. Step-up checks use another code.
+    if (res.status === 401 && (json?.error?.code ?? 'unauthorized') === 'unauthorized' && path !== '/auth/logout') {
+      window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    }
     throw new ApiFailure(res.status, json?.error?.code ?? 'error', json?.error?.message ?? 'Something went wrong. Please try again.', json?.error?.details);
   }
   return json as T;
