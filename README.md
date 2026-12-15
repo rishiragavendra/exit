@@ -19,7 +19,7 @@ users should be able to demonstrate independent access to their funds before tru
 [![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](LICENSE)
 ![Status](https://img.shields.io/badge/Status-Testnet%20Prototype-F59E0B?style=flat-square)
 
-**Code Relay 5.0 · Web3 · PS3 — Walletless Onboarding**
+
 
 [Why EXIT?](#why-exit) · [How it works](#how-it-works) · [Architecture](#architecture) · [Run locally](#run-locally) · [Security](#security--trust-model) · [Documentation](#documentation)
 
