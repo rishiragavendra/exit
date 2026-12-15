@@ -4,11 +4,13 @@ import type { Hex } from 'viem';
 import { Alert, Art, Button, Icon } from '@exit/ui';
 import {
   ClaimStatus,
+  computeIdHash,
   encodeExecuteApp,
   escrowClaimCall,
   formatInrFromUsdc,
   formatUsdc,
   isClaimId,
+  maskPhone,
   parseClaimFragment,
   readClaim,
   type ClaimInfo,
@@ -26,7 +28,7 @@ export function ClaimPage() {
   const { claimId } = useParams();
   const loc = useLocation();
   const navigate = useNavigate();
-  const { user, config, publicClient } = useSession();
+  const { user, config, publicClient, signOut } = useSession();
   const { status, refresh } = useWallet();
   const sign = useAppSigner();
   const [claim, setClaim] = useState<ClaimInfo | null>(null);
@@ -49,6 +51,18 @@ export function ClaimPage() {
       .then((m) => setSender(m.senderLabel))
       .catch(() => undefined);
   }, [claimId, config, publicClient]);
+
+  // Who is this link for? The link secret + the signed-in account's phone reproduce the on-chain
+  // idHash only for the intended recipient, so a mismatch is known before trying to claim.
+  const isSender = !!user?.account && !!claim && claim.sender.toLowerCase() === user.account.toLowerCase();
+  const forThisAccount = !!user?.phone && !!secret && !!claim && computeIdHash(user.phone, secret).toLowerCase() === claim.idHash.toLowerCase();
+  const wrongAccount = !!user && !!user.phone && !!claim && !!secret && !forThisAccount;
+
+  const switchAccount = async () => {
+    returnTo.set(loc.pathname + loc.hash);
+    await signOut();
+    navigate('/start');
+  };
 
   const cap = config ? BigInt(config.deployment.params.starterClaimCap) : 0n;
   const now = Math.floor(Date.now() / 1000);
@@ -126,7 +140,14 @@ export function ClaimPage() {
       art="gift"
       back={user?.account ? '/home' : '/'}
       footer={
-        !blocker && claim ? (
+        !blocker && claim && wrongAccount ? (
+          <>
+            <Button block icon="user" onClick={switchAccount}>
+              Sign in with a different account
+            </Button>
+            <div className="fine">Use the account with the phone number this payment was sent to.</div>
+          </>
+        ) : !blocker && claim ? (
           needsBackup && user?.account ? (
             <Button
               block
@@ -141,9 +162,15 @@ export function ClaimPage() {
           ) : (
             <>
               <Button block onClick={doClaim} icon="gift">
-                {user?.account ? 'Claim money' : 'Claim money'}
+                {user ? 'Claim money' : 'Sign in to claim'}
               </Button>
-              <div className="fine">{user?.account ? 'Confirm with your fingerprint, face or PIN.' : "You'll set up your wallet in one quick step."}</div>
+              <div className="fine">
+                {user?.account
+                  ? 'Confirm with your fingerprint, face or PIN.'
+                  : user
+                    ? "You'll finish setting up your wallet first."
+                    : 'Sign in with your email, then use the phone number this payment was sent to. New to EXIT? It takes a minute.'}
+              </div>
             </>
           )
         ) : (
@@ -189,7 +216,28 @@ export function ClaimPage() {
           </div>
         </div>
       ) : null}
-      {needsBackup ? (
+      {user && claim && !blocker ? (
+        <div className="hint center" style={{ marginTop: -4 }}>
+          Signed in as <b>{user.email ?? user.displayName ?? 'you'}</b>
+          {user.phone ? ` · ${maskPhone(user.phone)}` : ''}
+          {!wrongAccount ? (
+            <>
+              {' · '}
+              <button type="button" className="link" onClick={switchAccount}>
+                Not you?
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      {!blocker && claim && wrongAccount ? (
+        <Alert tone="warning" title={isSender ? 'You sent this payment' : 'This payment is for a different number'}>
+          {isSender
+            ? 'Share this link with the person you paid. They claim it with their own EXIT account and phone number.'
+            : `It was sent to a different phone number than the one on this account (${user?.phone ? maskPhone(user.phone) : ''}). Sign in with, or create, the account that uses that number to claim it.`}
+        </Alert>
+      ) : null}
+      {needsBackup && !wrongAccount ? (
         <Alert tone="warning" title="Backup needed for this amount">
           Payments above {formatInrFromUsdc(cap)} ({formatUsdc(cap)} test USDC) stay safely in escrow until your wallet has independent backup access. It is never split.
         </Alert>

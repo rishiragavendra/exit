@@ -100,7 +100,8 @@ export function SendPage() {
               className="input tabular"
               inputMode="numeric"
               placeholder="98765 43210"
-              autoComplete="tel-national"
+              name="recipient-phone"
+              autoComplete="off"
               value={toValue}
               readOnly={!!request}
               aria-readonly={!!request}

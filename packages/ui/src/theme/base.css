@@ -260,6 +260,35 @@ textarea {
   box-shadow: none;
   background: transparent;
 }
+/* Fields inside a framed box (phone group, amount box): the box shows the single focus ring, so the
+   field itself must not draw a second one. */
+.input-group .input:focus,
+.input-group .input:focus-visible,
+.amount-box input:focus,
+.amount-box input:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+/* Browser autofill: keep our colours and size instead of the browser's blue/yellow fill. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--fg);
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset;
+  box-shadow: 0 0 0 1000px var(--input-bg) inset;
+  caret-color: auto;
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+.input:-webkit-autofill:focus {
+  box-shadow: 0 0 0 1000px var(--input-bg) inset, var(--focus);
+}
+.input-group .input:-webkit-autofill,
+.input-group .input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset;
+  box-shadow: 0 0 0 1000px var(--input-bg) inset;
+}
 .hint {
   font-size: 13.5px;
   color: var(--muted);

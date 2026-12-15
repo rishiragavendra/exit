@@ -17,9 +17,12 @@ export function PasskeyPage() {
   const [name, setName] = useState(user?.displayName ?? '');
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
+  // Set when this page has created the wallet and is navigating on (e.g. back to a payment link), so the
+  // "already has a wallet" guard below does not race that navigation and send people Home instead.
+  const [finished, setFinished] = useState(false);
 
   if (!user) return <Navigate to="/start" replace />;
-  if (user.account) return <Navigate to="/home" replace />;
+  if (user.account && !finished) return <Navigate to="/home" replace />;
   if (!user.phone) return <Navigate to="/phone" replace />;
 
   const secure = async () => {
@@ -39,6 +42,7 @@ export function PasskeyPage() {
         body: { credentialId: pk.credentialId, x: pk.x.toString(), y: pk.y.toString(), displayName: name.trim() },
       });
       if (r.user.account) deviceMark.set(r.user.account);
+      setFinished(true);
       setUser(r.user);
       navigate(returnTo.take() ?? '/home?welcome=1', { replace: true });
     } catch (e) {
