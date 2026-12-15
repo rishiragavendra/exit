@@ -113,8 +113,18 @@ export async function isDeployed(client: PublicClient, address: Address): Promis
 }
 
 export async function readAccountStatus(client: PublicClient, account: Address, token: Address): Promise<AccountStatus> {
-  if (!(await isDeployed(client, account))) {
-    const balance = (await client.readContract({ address: token, abi: mockUsdcAbi, functionName: 'balanceOf', args: [account] })) as bigint;
+  // All three reads go out together (one round trip); status() fails harmlessly for an undeployed account.
+  const [deployed, rawStatus, rawBalance] = await Promise.all([
+    isDeployed(client, account),
+    client.readContract({ address: account, abi: exitAccountAbi, functionName: 'status' }).catch(() => null),
+    client.readContract({ address: token, abi: mockUsdcAbi, functionName: 'balanceOf', args: [account] }).catch(() => null),
+  ]);
+  if (!deployed || !rawStatus) {
+    const balance =
+      rawBalance != null
+        ? (rawBalance as bigint)
+        : ((await client.readContract({ address: token, abi: mockUsdcAbi, functionName: 'balanceOf', args: [account] })) as bigint);
+    if (deployed) throw new Error('Could not read the wallet status from the network.');
     return {
       deployed: false,
       appKeys: 0,
@@ -131,7 +141,7 @@ export async function readAccountStatus(client: PublicClient, account: Address, 
       recoveryNonce: 0n,
     };
   }
-  const s = (await client.readContract({ address: account, abi: exitAccountAbi, functionName: 'status' })) as {
+  const s = rawStatus as {
     appKeys: bigint;
     hasExitKey: boolean;
     exitKeyIndex: bigint;
@@ -164,19 +174,11 @@ export async function readAccountStatus(client: PublicClient, account: Address, 
 
 export async function readKeys(client: PublicClient, account: Address): Promise<AccountKey[]> {
   const count = Number((await client.readContract({ address: account, abi: exitAccountAbi, functionName: 'keyCount' })) as bigint);
-  const keys: AccountKey[] = [];
-  for (let i = 0; i < count; i++) {
-    const k = (await client.readContract({ address: account, abi: exitAccountAbi, functionName: 'getKey', args: [BigInt(i)] })) as {
-      x: bigint;
-      y: bigint;
-      role: number;
-      active: boolean;
-      quarantined: boolean;
-      addedAt: bigint;
-    };
-    keys.push({ index: i, x: k.x, y: k.y, role: k.role as KeyRole, active: k.active, quarantined: k.quarantined, addedAt: Number(k.addedAt) });
-  }
-  return keys;
+  // Every key is read at once (one round trip / one multicall) instead of one after another.
+  const raw = (await Promise.all(
+    Array.from({ length: count }, (_, i) => client.readContract({ address: account, abi: exitAccountAbi, functionName: 'getKey', args: [BigInt(i)] })),
+  )) as { x: bigint; y: bigint; role: number; active: boolean; quarantined: boolean; addedAt: bigint }[];
+  return raw.map((k, i) => ({ index: i, x: k.x, y: k.y, role: k.role as KeyRole, active: k.active, quarantined: k.quarantined, addedAt: Number(k.addedAt) }));
 }
 
 /** Index of the active key whose public key matches (x, y), or null. */

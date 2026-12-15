@@ -26,7 +26,10 @@ export function createApp(deps: Deps) {
     const started = Date.now();
     await next();
     c.header('x-request-id', requestId);
-    c.header('cache-control', 'no-store');
+    // Public, identical-for-everyone config: let Vercel's edge (e.g. Mumbai) serve it instead of the US
+    // function. A new deployment starts with a fresh cache. Everything else stays uncached.
+    const cacheable = c.req.method === 'GET' && c.req.path === '/api/config' && c.res.status === 200;
+    c.header('cache-control', cacheable ? 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400' : 'no-store');
     deps.log.info('http', { id: requestId, m: c.req.method, p: c.req.path, s: c.res.status, ms: Date.now() - started });
   });
   app.use('*', secureHeaders({ crossOriginResourcePolicy: 'same-origin', referrerPolicy: 'no-referrer' }));

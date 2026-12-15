@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { waitUntil } from '@vercel/functions';
 import { decodeEventLog, getAbiItem, type Address, type Hex, type Log } from 'viem';
 import { claimEscrowAbi, exitAccountAbi, mockUsdcAbi } from '@exit/config';
 import { ClaimStatus, formatInrFromUsdc, formatUsdc, maskPhone, readClaim } from '@exit/sdk';
@@ -17,6 +18,8 @@ const MAX_CHUNKS_PER_CALL = 60;
 const CONCURRENCY = 8;
 /** Stop starting new waves after this long; the cursor keeps what finished, the next call continues. */
 const TIME_BUDGET_MS = 4_000;
+/** How long a request waits for the catch-up before answering with what is already indexed. */
+const RESPONSE_BUDGET_MS = 1_200;
 let logRange = DEFAULT_RANGE;
 let inflight: Promise<bigint> | null = null;
 
@@ -81,6 +84,27 @@ export function indexChain(deps: Deps): Promise<bigint> {
   return inflight;
 }
 
+/**
+ * For request handlers: wait for the catch-up at most RESPONSE_BUDGET_MS, then answer with whatever is
+ * indexed so far. On Vercel the scan keeps running after the response (waitUntil), so the next request
+ * finds it done. Returns the last fully indexed block.
+ */
+export async function indexForRequest(deps: Deps): Promise<bigint | null> {
+  const scan = indexChain(deps);
+  waitUntil(scan.catch((e) => deps.log.warn('index.background_failed', { err: String(e).slice(0, 300) })));
+  const timedOut = Symbol('timeout');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const result = await Promise.race([
+    scan.catch(() => null),
+    new Promise<typeof timedOut>((r) => {
+      timer = setTimeout(() => r(timedOut), RESPONSE_BUDGET_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (result === timedOut) return readCursor(deps);
+  return result;
+}
+
 async function runIndex(deps: Deps): Promise<bigint> {
   const started = Date.now();
   const latest = await deps.chain.publicClient.getBlockNumber({ cacheTime: 0 });
@@ -116,23 +140,30 @@ async function runIndex(deps: Deps): Promise<bigint> {
     done = slice[slice.length - 1]![1];
   }
 
+  // One INSERT per 100 rows instead of one per log: far fewer database round trips after a long idle.
+  const rows: unknown[][] = [];
   for (const log of collected as (Log & { eventName?: string; args?: Record<string, unknown> })[]) {
     if (!log.eventName || log.transactionHash == null || log.blockNumber == null) continue;
     const a = log.args ?? {};
     const isTransfer = log.eventName === 'Transfer';
+    rows.push([
+      log.transactionHash,
+      log.logIndex ?? 0,
+      log.blockNumber.toString(),
+      log.address.toLowerCase(),
+      log.eventName,
+      isTransfer ? String(a.from ?? '').toLowerCase() : null,
+      isTransfer ? String(a.to ?? '').toLowerCase() : null,
+      jsonArgs(a),
+    ]);
+  }
+  for (let i = 0; i < rows.length; i += 100) {
+    const chunk = rows.slice(i, i + 100);
+    const values = chunk.map((_, r) => `(${Array.from({ length: 8 }, (_, c) => `$${r * 8 + c + 1}`).join(',')})`).join(',');
     await deps.db.query(
       `INSERT INTO chain_logs (tx_hash, log_index, block_number, address, event, from_addr, to_addr, args)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (tx_hash, log_index) DO NOTHING`,
-      [
-        log.transactionHash,
-        log.logIndex ?? 0,
-        log.blockNumber.toString(),
-        log.address.toLowerCase(),
-        log.eventName,
-        isTransfer ? String(a.from ?? '').toLowerCase() : null,
-        isTransfer ? String(a.to ?? '').toLowerCase() : null,
-        jsonArgs(a),
-      ],
+       VALUES ${values} ON CONFLICT (tx_hash, log_index) DO NOTHING`,
+      chunk.flat(),
     );
   }
   await deps.db.query(
@@ -158,7 +189,8 @@ interface StoredLog {
 export async function syncNotifications(deps: Deps, user: UserRow): Promise<void> {
   if (!user.account) return;
   const acct = user.account.toLowerCase();
-  const indexed = await indexChain(deps);
+  const indexed = await indexForRequest(deps);
+  if (indexed == null) return;
   const created = user.created_block != null ? BigInt(user.created_block) : 0n;
   const from = user.events_synced_block != null ? BigInt(user.events_synced_block) + 1n : created;
   if (from > indexed) return;
@@ -235,7 +267,7 @@ export async function readActivity(deps: Deps, user: UserRow, limit = 50): Promi
   const account = user.account as Address;
   const acct = account.toLowerCase();
   try {
-    await indexChain(deps);
+    await indexForRequest(deps);
   } catch (e) {
     // Show what is already indexed rather than failing the whole view.
     deps.log.warn('activity.index_failed', { err: String(e).slice(0, 500) });
