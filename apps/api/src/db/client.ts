@@ -9,7 +9,7 @@ export interface Db {
 /**
  * One database engine per deployment:
  *  - DATABASE_URL set  -> any PostgreSQL (Neon via the Vercel integration, Supabase, Render...) with postgres.js
- *  - otherwise         -> embedded PGlite (Postgres in WASM) persisted to dataDir (local, run.bat)
+ *  - otherwise         -> embedded PGlite (Postgres in WASM) persisted to dataDir (local, windows\run.bat)
  * Both speak the same SQL, so the schema and queries are identical.
  */
 export async function openDb(opts: { databaseUrl?: string; dataDir: string; memory?: boolean }): Promise<Db> {

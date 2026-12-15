@@ -30,7 +30,7 @@ export function ensureDeps() {
   log('installing dependencies (pnpm, locked versions)...');
   const r = pnpm(['install', '--frozen-lockfile']);
   if (r.status !== 0) {
-    fail('dependency install failed. Check your internet connection and run setup.bat again.');
+    fail('dependency install failed. Check your internet connection and run windows\\setup.bat again.');
     return false;
   }
   return true;
@@ -81,7 +81,7 @@ async function main() {
     fail(`Foundry setup failed: ${e.message}`);
     process.exit(1);
   }
-  log('setup complete. Start everything with run.bat');
+  log('setup complete. Start everything with windows\\run.bat');
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

@@ -19,13 +19,13 @@ contracts/cache/
 contracts/broadcast/
 
 # android build output and secrets
-android-twa/build/
-android-twa/app/build/
-android-twa/.gradle/
+apps/android-twa/build/
+apps/android-twa/app/build/
+apps/android-twa/.gradle/
 *.keystore
 *.jks
 keystore.properties
-android-twa/*.apk
-android-twa/*.aab
+apps/android-twa/*.apk
+apps/android-twa/*.aab
 
 release/

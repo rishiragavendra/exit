@@ -110,7 +110,7 @@ sequenceDiagram
 | Onboard | Create an account using a synthetic phone number and a passkey. |
 | Receive | Claim a test payment into the smart account. |
 | Prepare | Register the backup through Safety Centre and complete the rehearsal. |
-| Disrupt | Run `kill-demo.bat` to stop the primary app and API. |
+| Disrupt | Run `windows\kill-demo.bat` to stop the primary app and API. |
 | Exit | Open the separate portal, authenticate and withdraw to a controlled test address. |
 | Verify | Inspect the successful withdrawal on the chain. |
 
@@ -185,20 +185,21 @@ exit/
 ├── apps/
 │   ├── web/                 # Main wallet PWA
 │   ├── exit/                # Independent emergency portal
-│   └── api/                 # Auth, attestations and relay service
+│   ├── api/                 # Auth, attestations and relay service
+│   └── android-twa/         # Android (Trusted Web Activity) packaging
 ├── packages/
 │   ├── sdk/                 # Passkeys and blockchain interactions
 │   ├── ui/                  # Themes and shared visual system
 │   └── config/              # Chain configuration and contract interfaces
 ├── contracts/               # Smart contracts and Foundry tests
-├── android-twa/             # Android packaging
 ├── scripts/                 # Setup, build, deploy and demo scripts
 ├── tests/                   # Browser and end-to-end verification
 ├── docs/                    # Engineering and security documentation
-├── run.bat                  # Start local stack
-├── kill-demo.bat            # Simulate primary service outage
-├── test.bat                 # Run test suites
-└── stop.bat                 # Stop local stack
+└── windows/                 # Double-click launchers
+    ├── run.bat              # Start local stack
+    ├── kill-demo.bat        # Simulate primary service outage
+    ├── test.bat             # Run test suites
+    └── stop.bat             # Stop local stack (also setup, doctor, build-web, build-apk)
 ```
 
 ## Run locally
@@ -208,7 +209,7 @@ exit/
 ```bat
 git clone https://github.com/rishiragavendra/exit.git
 cd exit
-run.bat
+windows\run.bat
 ```
 
 The initial setup prepares the environment, starts Anvil, deploys contracts and launches the three application services.
@@ -223,10 +224,10 @@ The initial setup prepares the environment, starts Anvil, deploys contracts and 
 **Demo identity:** `90000 00001`. The OTP is displayed in the interface; no real SMS is sent.
 
 ```bat
-doctor.bat       REM Check the local environment
-test.bat         REM Run automated tests
-kill-demo.bat    REM Stop the primary app and API only
-stop.bat         REM Shut down the full local stack
+windows\doctor.bat       REM Check the local environment
+windows\test.bat         REM Run automated tests
+windows\kill-demo.bat    REM Stop the primary app and API only
+windows\stop.bat         REM Shut down the full local stack
 ```
 
 > [!NOTE]

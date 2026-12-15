@@ -13,10 +13,10 @@ Build machine: Windows 11, Node.js 22.21.0, pnpm 10.34.10 (via npx), Foundry 1.1
 | API Vercel function (`.vercel/output/functions/api.func`) | **built** | esbuild ESM bundle (1.85 MB), Node 22 runtime, routes `/api/*` |
 | Exit Portal (`apps/exit/dist`) | **built** | 391 kB JS (123 kB gzip), no framework, plus `integrity-manifest.json` |
 | Contracts (`contracts/out` → `contracts/deployments/artifacts`) | **built** | solc 0.8.23, optimizer 200 runs. Runtime sizes: ExitAccount 17,183 B; ClaimEscrow 4,861 B; Factory 1,244 B; MockUSDC 2,366 B (all under the 24,576 B limit) |
-| Local deployment (chain 31337) | **deployed by `run.bat`** | Deterministic addresses in `packages/config/src/deployments.json` |
+| Local deployment (chain 31337) | **deployed by `windows\run.bat`** | Deterministic addresses in `packages/config/src/deployments.json` |
 | Base Sepolia deployment | **not performed** | Needs your funded testnet keys: `node scripts/deploy-contracts.mjs --network base-sepolia` |
 | Live Vercel deployment | **not performed** | Needs your Vercel account. Output is verified locally (`verify-vercel-output.mjs`, 8/8) |
-| Signed release APK | **not produced** | No release keystore available. Use `build-apk.bat --release` with your own keystore |
+| Signed release APK | **not produced** | No release keystore available. Use `windows\build-apk.bat --release` with your own keystore |
 
 ## Pinned versions
 

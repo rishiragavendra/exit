@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// test.bat: contract tests (Foundry), SDK unit tests, API integration tests (each starts its own
-// anvil), typechecks, and optionally the browser end-to-end test (needs run.bat running: --e2e).
+// windows\test.bat: contract tests (Foundry), SDK unit tests, API integration tests (each starts its own
+// anvil), typechecks, and optionally the browser end-to-end test (needs windows\run.bat running: --e2e).
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { color, fail, findFoundryBin, log, root } from './lib/common.mjs';
@@ -17,7 +17,7 @@ const steps = [
   ...['packages/config', 'packages/sdk', 'packages/ui', 'apps/api', 'apps/web', 'apps/exit'].map((p) => [`Typecheck ${p}`, node, [bin('node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json'], join(root, ...p.split('/'))]),
 ];
 if (process.argv.includes('--e2e')) {
-  steps.push(['Browser E2E: KILL THE APP (needs run.bat)', node, [bin('node_modules/@playwright/test/cli.js'), 'test', '-c', 'tests/playwright.config.ts'], root]);
+  steps.push(['Browser E2E: KILL THE APP (needs windows\\run.bat)', node, [bin('node_modules/@playwright/test/cli.js'), 'test', '-c', 'tests/playwright.config.ts'], root]);
 }
 const results = [];
 for (const [name, cmd, args, cwd] of steps) {

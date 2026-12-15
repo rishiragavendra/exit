@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build-apk.bat -> Android APK as a Trusted Web Activity (TWA) for the DEPLOYED EXIT web app.
+// windows\build-apk.bat -> Android APK as a Trusted Web Activity (TWA) for the DEPLOYED EXIT web app.
 //
 //   node scripts/build-apk.mjs --host exit-proof-wallet.vercel.app
 //
@@ -111,7 +111,7 @@ async function main() {
   log(`Android SDK: ${sdk}`);
   log(`TWA host: https://${HOST}  package: ${PACKAGE_ID}  ${RELEASE ? 'release' : 'debug'} build`);
 
-  const projectDir = join(root, 'android-twa', 'build');
+  const projectDir = join(root, 'apps', 'android-twa', 'build');
   rmSync(projectDir, { recursive: true, force: true });
   mkdirSync(projectDir, { recursive: true });
   const server = await serveIcons();
@@ -135,7 +135,7 @@ async function main() {
       iconUrl: `http://127.0.0.1:${port}/icons/icon-512.png`,
       maskableIconUrl: `http://127.0.0.1:${port}/icons/maskable-512.png`,
       splashScreenFadeOutDuration: 300,
-      signingKey: { path: join(root, 'android-twa', 'upload.keystore'), alias: 'exit' },
+      signingKey: { path: join(root, 'apps', 'android-twa', 'upload.keystore'), alias: 'exit' },
       appVersionName: VERSION,
       appVersion: VERSION,
       appVersionCode: 1,
@@ -156,7 +156,7 @@ async function main() {
     const errors = manifest.validate?.();
     if (errors) throw new Error(`TWA manifest invalid: ${errors}`);
     await new TwaGenerator().createTwaProject(projectDir, manifest, new ConsoleLog('twa'));
-    writeFileSync(join(root, 'android-twa', 'twa-manifest.json'), JSON.stringify(manifest.toJson(), null, 2));
+    writeFileSync(join(root, 'apps', 'android-twa', 'twa-manifest.json'), JSON.stringify(manifest.toJson(), null, 2));
   } finally {
     server.close();
   }

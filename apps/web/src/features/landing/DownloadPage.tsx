@@ -55,7 +55,7 @@ export function DownloadPage() {
             </>
           ) : (
             <p className="hint" style={{ margin: 0 }}>
-              No verified Android build is published for this deployment yet. Use the browser install above. Developers: run build-apk.bat with this site's address.
+              No verified Android build is published for this deployment yet. Use the browser install above. Developers: run windows\build-apk.bat with this site's address.
             </p>
           )}
         </div>

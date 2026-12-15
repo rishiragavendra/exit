@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build-web.bat: typechecks and builds the main PWA and the Exit Portal as two independent static
+// windows\build-web.bat: typechecks and builds the main PWA and the Exit Portal as two independent static
 // bundles (apps/web/dist and apps/exit/dist), then the Vercel outputs.
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';

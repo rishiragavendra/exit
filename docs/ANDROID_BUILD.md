@@ -35,7 +35,7 @@ What `scripts/build-apk.mjs` does:
 2. Finds JDK 17 or 21. If none is found, it downloads Eclipse Temurin 17 into `.tools/jdk17` and verifies
    the checksum from the Adoptium API. Android Studio's bundled JDK 25 is too new for Bubblewrap's
    Gradle 8.11.
-3. Generates the TWA project with `@bubblewrap/core` into `android-twa/build` (icons from
+3. Generates the TWA project with `@bubblewrap/core` into `apps/android-twa/build` (icons from
    `apps/web/public/icons`).
 4. Runs `gradlew assembleDebug` (or `assembleRelease` with `--release`), copies the APK to
    `release/EXIT_Android.apk`, and prints its SHA-256 and the signing-certificate fingerprint.
@@ -43,7 +43,7 @@ What `scripts/build-apk.mjs` does:
 Options: `--host`, `--package com.your.id`, `--version 1.0.1`, `--release`.
 
 **Release signing:** with `--release`, Gradle needs your own keystore. Create it with `keytool` and wire it
-into `android-twa/build/app/build.gradle` as a signing config. Never commit keystores or passwords: they
+into `apps/android-twa/build/app/build.gradle` as a signing config. Never commit keystores or passwords: they
 are git-ignored and excluded from the ZIP.
 
 ## Full-screen (no URL bar): Digital Asset Links

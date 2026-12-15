@@ -1,6 +1,6 @@
 # Demo guide: KILL THE APP (about 4 minutes)
 
-Run `run.bat`. Use Chrome or Edge on the same PC. Everything below is real local-chain execution with
+Run `windows\run.bat`. Use Chrome or Edge on the same PC. Everything below is real local-chain execution with
 synthetic phone numbers. On Windows, Chrome/Edge show the system passkey dialog (Windows Hello PIN,
 fingerprint or face).
 
@@ -37,12 +37,12 @@ prove your exit."
       the chain; it is not a button state.
 7. **Pay a new number:** Send → `90000 43210` → ₹500 → **Confirm payment**. A payment link is created
    (approve plus escrow deposit, counted against the daily limit).
-8. **KILL THE APP:** run **`kill-demo.bat`**. Refresh the app: it is gone, and so is its API.
+8. **KILL THE APP:** run **`windows\kill-demo.bat`**. Refresh the app: it is gone, and so is its API.
 9. **Exit:**
    1. Open **http://exit.localhost:5174** → **Continue with emergency access** → **Unlock with backup**.
       The balance is read directly from the chain.
    2. **Withdraw funds** → any `0x…` address → **Confirm with backup passkey** → **Withdrawal confirmed**.
-10. `stop.bat`, then `run.bat`, brings everything back. Wallets and chain state persist in `.data/`.
+10. `windows\stop.bat`, then `windows\run.bat`, brings everything back. Wallets and chain state persist in `.data/`.
 
 ## Separate demo: phone-number recovery and cancellation
 
@@ -63,7 +63,7 @@ prove your exit."
 
 ## Automated version
 
-With `run.bat` running:
+With `windows\run.bat` running:
 
 ```powershell
 npx playwright test -c tests/playwright.config.ts

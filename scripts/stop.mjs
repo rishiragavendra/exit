@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// stop.bat: stops ONLY the processes run.bat started (recorded in .run/pids.json).
+// windows\stop.bat: stops ONLY the processes windows\run.bat started (recorded in .run/pids.json).
 // Before killing, it checks each PID still belongs to node/anvil so a reused PID is never touched.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

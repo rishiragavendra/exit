@@ -6,7 +6,7 @@ import { fail, findFoundryBin, root } from './lib/common.mjs';
 
 const forge = findFoundryBin('forge');
 if (!forge) {
-  fail('forge not found. Run setup.bat (downloads Foundry) or install from https://getfoundry.sh');
+  fail('forge not found. Run windows\\setup.bat (downloads Foundry) or install from https://getfoundry.sh');
   process.exit(1);
 }
 const r = spawnSync(forge, process.argv.slice(2), { cwd: join(root, 'contracts'), stdio: 'inherit' });

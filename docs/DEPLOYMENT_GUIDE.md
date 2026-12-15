@@ -1,6 +1,6 @@
 # Deployment guide (Vercel + Base Sepolia)
 
-The local stack (`run.bat`) needs nothing here. This guide puts EXIT on the internet so phones can use it.
+The local stack (`windows\run.bat`) needs nothing here. This guide puts EXIT on the internet so phones can use it.
 
 You will create **two Vercel projects from the same repository**:
 
@@ -15,7 +15,7 @@ independent.
 ## 0. Requirements
 
 - A GitHub account and a Vercel account (free tier is fine).
-- Node.js 22 locally, with this repository unzipped. Run `setup.bat` once.
+- Node.js 22 locally, with this repository unzipped. Run `windows\setup.bat` once.
 - Base Sepolia test ETH from any public Base Sepolia faucet. It is free test ETH, never real money.
 
 ## 1. Testnet keys and contracts (one time, on your PC)
@@ -101,7 +101,7 @@ git-ignored.
   Google Password Manager or iCloud Keychain.
 - Or install `release/EXIT_Android.apk`, which opens the same site full-screen (see
   [ANDROID_BUILD.md](ANDROID_BUILD.md)). If you used different project names, rebuild it with
-  `build-apk.bat --host <your-app>.vercel.app`.
+  `windows\build-apk.bat --host <your-app>.vercel.app`.
 
 ## Alternative API hosting
 

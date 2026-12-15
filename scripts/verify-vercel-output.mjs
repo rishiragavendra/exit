@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Smoke-tests the Vercel Build Output locally: serves .vercel/output/static and routes /api/* into the
 // bundled function exactly like config.json does (/api/<p> -> /api?__path=<p>), then calls the API.
-// Requires a running local chain (run.bat). The function talks to a real Postgres wire-protocol
+// Requires a running local chain (windows\run.bat). The function talks to a real Postgres wire-protocol
 // server (PGlite socket server) through DATABASE_URL, the same code path as Neon on Vercel.
 import http from 'node:http';
 import { existsSync, readFileSync, mkdtempSync } from 'node:fs';

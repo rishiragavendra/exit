@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// doctor.bat: checks prerequisites and configuration, and explains how to fix what is missing.
+// windows\doctor.bat: checks prerequisites and configuration, and explains how to fix what is missing.
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -18,15 +18,15 @@ add('Node.js', maj > 20 || (maj === 20 && min >= 19), process.versions.node, 'In
 add('pnpm', true, which('pnpm') ? version('pnpm') : 'not installed (run scripts use npx pnpm@10 automatically)', '');
 add('Git', !!which('git'), version('git') ?? 'missing', 'Optional. Install from https://git-scm.com');
 const anvil = findFoundryBin('anvil');
-add('Foundry anvil', !!anvil, anvil ?? 'missing', 'Run setup.bat (downloads the official release into .tools/foundry)');
+add('Foundry anvil', !!anvil, anvil ?? 'missing', 'Run windows\\setup.bat (downloads the official release into .tools/foundry)');
 const forge = findFoundryBin('forge');
 add('Foundry forge (contract tests)', !!forge, forge ?? 'missing', 'Optional for running contract tests: install Foundry');
-add('Dependencies', existsSync(join(root, 'node_modules', '.pnpm')), existsSync(join(root, 'node_modules')) ? 'installed' : 'missing', 'Run setup.bat');
+add('Dependencies', existsSync(join(root, 'node_modules', '.pnpm')), existsSync(join(root, 'node_modules')) ? 'installed' : 'missing', 'Run windows\\setup.bat');
 
 const env = readEnvFile();
-add('.env file', existsSync(join(root, '.env')), existsSync(join(root, '.env')) ? 'present' : 'missing', 'Run setup.bat');
+add('.env file', existsSync(join(root, '.env')), existsSync(join(root, '.env')) ? 'present' : 'missing', 'Run windows\\setup.bat');
 for (const k of ['CHAIN_ID', 'RPC_URL', 'APP_ORIGIN', 'EXIT_ORIGIN', 'SESSION_SECRET', 'VERIFIER_PRIVATE_KEY', 'RELAYER_PRIVATE_KEY']) {
-  add(`env ${k}`, !!env[k], env[k] ? (/KEY|SECRET/.test(k) ? 'set (hidden)' : env[k]) : 'missing', 'Run setup.bat or edit .env');
+  add(`env ${k}`, !!env[k], env[k] ? (/KEY|SECRET/.test(k) ? 'set (hidden)' : env[k]) : 'missing', 'Run windows\\setup.bat or edit .env');
 }
 if (env.APP_ORIGIN && env.EXIT_ORIGIN) {
   const a = new URL(env.APP_ORIGIN).hostname;
@@ -34,7 +34,7 @@ if (env.APP_ORIGIN && env.EXIT_ORIGIN) {
   add('Independent passkey origins', a !== e, `${a} vs ${e}`, 'APP_ORIGIN and EXIT_ORIGIN must use different host names');
 }
 
-// Java / Android (only for build-apk.bat)
+// Java / Android (only for windows\build-apk.bat)
 const javaHome = process.env.JAVA_HOME;
 const studioJbr = 'C:\\Program Files\\Android\\Android Studio\\jbr';
 add('Java (APK builds)', !!(javaHome || which('java') || existsSync(studioJbr)), javaHome ?? (existsSync(studioJbr) ? studioJbr : which('java') ?? 'missing'), 'Install Android Studio (bundled JDK) or JDK 17');
@@ -44,7 +44,7 @@ add('Android SDK (APK builds)', hasSdk, hasSdk ? `${sdk} (${readdirSync(join(sdk
 
 // Network
 const rpc = env.RPC_URL || 'http://127.0.0.1:8545';
-let rpcState = 'not reachable (start run.bat for the local chain)';
+let rpcState = 'not reachable (start windows\\run.bat for the local chain)';
 try {
   if (await rpcOk(rpc)) rpcState = 'reachable';
 } catch {
@@ -56,7 +56,7 @@ try {
   const j = await r.json();
   add('API health', j.ok, j.ok ? 'healthy' : JSON.stringify(j.checks).slice(0, 160), 'See .run/api.log');
 } catch {
-  add('API health', true, 'not running (start run.bat)', '');
+  add('API health', true, 'not running (start windows\\run.bat)', '');
 }
 
 console.log('');

@@ -1,0 +1,14 @@
+# Third-party Solidity libraries (OpenZeppelin, Solady, webauthn-sol, account-abstraction) are vendored
+# copies: exclude them from GitHub's language stats and collapse them in diffs.
+contracts/lib/** linguist-vendored
+
+# Generated or binary files
+pnpm-lock.yaml linguist-generated -diff
+contracts/deployments/artifacts/** linguist-generated
+tests/screenshots/** binary
+
+# Documentation
+docs/** linguist-documentation
+
+# Windows launchers keep CRLF line endings
+*.bat text eol=crlf

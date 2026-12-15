@@ -77,7 +77,7 @@ export function PasskeyPage() {
       </div>
       {!supported ? (
         <Alert tone="danger" title="Passkeys are not available here">
-          Open EXIT over HTTPS in Chrome, Edge, Safari or Samsung Internet. On a computer, use the app.localhost address that run.bat prints.
+          Open EXIT over HTTPS in Chrome, Edge, Safari or Samsung Internet. On a computer, use the app.localhost address that windows\run.bat prints.
         </Alert>
       ) : null}
       {phase === 'creating' ? <Alert tone="info">Creating your wallet on {config?.chainLabel ?? 'the test network'}. This takes a few seconds.</Alert> : null}

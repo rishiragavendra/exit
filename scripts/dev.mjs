@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// run.bat -> starts the whole local stack:
+// windows\run.bat -> starts the whole local stack:
 //   anvil (local test chain, state persisted in .data/anvil)  :8545
 //   contracts (deployed once, addresses in packages/config)
 //   API (Hono + embedded PGlite)                              :8787
 //   main app (Vite)          http://app.localhost:5173
 //   Exit Portal (Vite)       http://exit.localhost:5174   <- separate origin and passkey RP
-// Process ids are written to .run/pids.json so stop.bat stops only these processes.
+// Process ids are written to .run/pids.json so windows\stop.bat stops only these processes.
 import { spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -76,7 +76,7 @@ async function main() {
     const prev = JSON.parse(readFileSync(pidsFile, 'utf8') || '{}');
     const running = Object.entries(prev).filter(([, pid]) => alive(pid));
     if (running.length) {
-      fail(`EXIT is already running (${running.map(([n]) => n).join(', ')}). Run stop.bat first.`);
+      fail(`EXIT is already running (${running.map(([n]) => n).join(', ')}). Run windows\\stop.bat first.`);
       process.exit(1);
     }
   }
@@ -86,14 +86,14 @@ async function main() {
   const ports = { anvil: 8545, api: Number(env.PORT || 8787), web: 5173, exit: 5174 };
   for (const [name, port] of Object.entries(ports)) {
     if (!(await portFree(port))) {
-      fail(`Port ${port} (${name}) is already in use by another program. Close it or run stop.bat, then try again.`);
+      fail(`Port ${port} (${name}) is already in use by another program. Close it or run windows\\stop.bat, then try again.`);
       process.exit(1);
     }
   }
 
   const anvil = await ensureAnvil();
   if (!anvil) {
-    fail('anvil (Foundry) is required for the local test chain. Run setup.bat or install Foundry from https://getfoundry.sh');
+    fail('anvil (Foundry) is required for the local test chain. Run windows\\setup.bat or install Foundry from https://getfoundry.sh');
     process.exit(1);
   }
   mkdirSync(join(root, '.data', 'anvil'), { recursive: true });
@@ -133,8 +133,8 @@ async function main() {
   console.log(`  Chain RPC     http://127.0.0.1:${ports.anvil}  (chain 31337)`);
   console.log('');
   console.log(color.dim('  Use Chrome or Edge. Sign in with any email (code shown on screen unless SMTP_* is set in .env); any phone number works (test mode).'));
-  console.log(color.dim('  KILL THE APP demo: run kill-demo.bat (stops only the main app + API).'));
-  console.log(color.dim('  Press Ctrl+C here or run stop.bat to stop everything.'));
+  console.log(color.dim('  KILL THE APP demo: run windows\\kill-demo.bat (stops only the main app + API).'));
+  console.log(color.dim('  Press Ctrl+C here or run windows\\stop.bat to stop everything.'));
   console.log('');
 }
 

@@ -2,7 +2,7 @@
 
 All results below come from real runs on the build machine (Windows 11, Node 22.21, Foundry 1.10.1,
 Microsoft Edge via Playwright 1.56.1) on 12 Dec 2026. Raw logs are in [`docs/test-logs/`](test-logs/).
-Re-run everything with `test.bat`; add `--e2e` while `run.bat` is running.
+Re-run everything with `windows\test.bat`; add `--e2e` while `windows\run.bat` is running.
 
 | Suite | Command | Result | Log |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Re-run everything with `test.bat`; add `--e2e` while `run.bat` is running.
 | Vercel output smoke test (bundled function over the Postgres wire protocol) | `node scripts/verify-vercel-output.mjs` | **8 / 8 checks** | `verify-vercel-output.log` |
 | Browser E2E (Edge, virtual WebAuthn authenticator) | `npx playwright test -c tests/playwright.config.ts` | **2 / 2 passed** | `e2e-browser.log` |
 | APK structure | `apksigner verify`, `aapt2 dump badging` | **valid v2 signature, package `com.exitproof.wallet`** | see BUILD_REPORT |
-| **Clean-room ZIP check** | Unzip `EXIT_Complete_Project.zip` into an empty folder, then `setup.mjs`, `forge test`, `run.bat`, `/api/health`, and the Playwright suite | **setup ok · 31/31 contracts · health ok · 2/2 E2E** | this file |
+| **Clean-room ZIP check** | Unzip `EXIT_Complete_Project.zip` into an empty folder, then `setup.mjs`, `forge test`, `windows\run.bat`, `/api/health`, and the Playwright suite | **setup ok · 31/31 contracts · health ok · 2/2 E2E** | this file |
 
 ## What the tests prove
 

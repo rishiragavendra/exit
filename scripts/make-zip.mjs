@@ -36,7 +36,7 @@ function walk(dir) {
       continue; // broken link
     }
     if (st.isDirectory()) {
-      if (EXCLUDE_DIRS.has(name) || rel === 'android-twa/build' || rel === 'tests/screenshots/tmp') continue;
+      if (EXCLUDE_DIRS.has(name) || rel === 'apps/android-twa/build' || rel === 'tests/screenshots/tmp') continue;
       walk(p);
     } else {
       if (rel.startsWith('contracts/lib/') && !libAllowed(rel)) continue;

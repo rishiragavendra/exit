@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 /**
- * End-to-end tests run against the stack started by run.bat (anvil + API + app + Exit Portal).
+ * End-to-end tests run against the stack started by windows\run.bat (anvil + API + app + Exit Portal).
  * They use Chromium's virtual WebAuthn authenticator (CDP), which creates real P-256 passkeys and
  * real signatures. This is not a physical-device test.
  */
