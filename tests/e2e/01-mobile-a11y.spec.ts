@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { APP, addAuthenticator, randomTestPhone, setTheme } from './helpers';
+import { APP, addAuthenticator, addPhone, randomTestEmail, randomTestPhone, setTheme } from './helpers';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shots = join(here, '..', 'screenshots');
@@ -28,11 +28,12 @@ test('mobile layout, keyboard access and reduced motion', async ({ page }) => {
   expect(focusedHasRing).toBe(true);
 
   await page.getByRole('button', { name: 'Get started' }).click();
-  await page.getByLabel('Mobile number').fill(randomTestPhone());
+  await page.getByLabel('Email address').fill(randomTestEmail('mobile'));
   await page.getByRole('button', { name: 'Continue' }).click();
   const code = (await page.locator('.test-code b').innerText()).trim();
   await page.locator('#otp').fill(code);
   await page.getByRole('button', { name: 'Verify code' }).click();
+  await addPhone(page, randomTestPhone());
   await page.getByLabel('What should we call you?').fill('Arjun');
   await page.getByRole('button', { name: 'Secure my account' }).click();
   await page.waitForURL(/\/home/, { timeout: 60_000 });

@@ -93,4 +93,41 @@ export const MIGRATIONS: { id: string; statements: string[] }[] = [
       )`,
     ],
   },
+  {
+    // Email becomes the primary, real verification (OTP sent over SMTP). Phone numbers stay, in test
+    // mode, as the payment identity. Sessions keep device/IP/last-seen and are revoked rather than
+    // deleted, and every security event is written to auth_events.
+    id: '003_email_auth_sessions',
+    statements: [
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT`,
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ`,
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_linked_at TIMESTAMPTZ`,
+      `ALTER TABLE users ALTER COLUMN phone DROP NOT NULL`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS users_email_uidx ON users(email)`,
+      `ALTER TABLE otp_challenges ADD COLUMN IF NOT EXISTS channel TEXT NOT NULL DEFAULT 'phone'`,
+      `ALTER TABLE otp_challenges ADD COLUMN IF NOT EXISTS email TEXT`,
+      `ALTER TABLE otp_challenges ADD COLUMN IF NOT EXISTS user_id TEXT`,
+      `ALTER TABLE otp_challenges ALTER COLUMN phone DROP NOT NULL`,
+      `CREATE INDEX IF NOT EXISTS otp_email_idx ON otp_challenges(email, created_at)`,
+      `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_method TEXT`,
+      `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS ip TEXT`,
+      `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS user_agent TEXT`,
+      `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ`,
+      `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMPTZ`,
+      `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS revoked_reason TEXT`,
+      `CREATE TABLE IF NOT EXISTS auth_events (
+        id TEXT PRIMARY KEY,
+        user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        email TEXT,
+        phone TEXT,
+        kind TEXT NOT NULL,
+        ip TEXT,
+        user_agent TEXT,
+        detail TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`,
+      `CREATE INDEX IF NOT EXISTS auth_events_user_idx ON auth_events(user_id, created_at)`,
+      `CREATE INDEX IF NOT EXISTS auth_events_email_idx ON auth_events(email, created_at)`,
+    ],
+  },
 ];

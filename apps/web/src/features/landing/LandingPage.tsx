@@ -44,7 +44,7 @@ export function LandingPage() {
             </Button>
           </div>
           <p className="hint" style={{ marginTop: 18 }}>
-            Testnet prototype on {config?.chainLabel ?? 'a test network'}. Test USDC has no value; numbers are synthetic.
+            Testnet prototype on {config?.chainLabel ?? 'a test network'}. Test USDC has no value; phone numbers are in test mode.
           </p>
         </div>
         <div className="hero-visual anim-rise-2">

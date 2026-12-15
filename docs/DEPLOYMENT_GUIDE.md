@@ -60,6 +60,11 @@ git-ignored.
 | `APP_ORIGIN` | `https://exit-proof-wallet.vercel.app` |
 | `EXIT_ORIGIN` | `https://exit-proof-backup.vercel.app` |
 | `DEMO_SENDER` | `true` (the relayer mints test USDC for demo payment links) |
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | the Gmail address that sends the codes |
+| `SMTP_PASS` | a Google **app password** for that Gmail (16 letters; mark it *Sensitive*) |
+| `EMAIL_FROM` | optional, e.g. `EXIT Wallet <you@gmail.com>` |
 | `VITE_CHAIN_ID` | `84532` |
 | `VITE_EXIT_ORIGIN` | `https://exit-proof-backup.vercel.app` |
 | `ANDROID_PACKAGE_ID` | `com.exitproof.wallet` (only if you ship the APK) |
@@ -67,7 +72,11 @@ git-ignored.
 | `VITE_APK_URL` | optional public URL of the APK to show on `/download` |
 
 4. Deploy. Check `https://exit-proof-wallet.vercel.app/api/health`. It should return `"ok": true`, with
-   `contractsDeployed: true` and `verifierMatchesDeployment: true`.
+   `contractsDeployed: true`, `verifierMatchesDeployment: true` and `email.delivery: "smtp"`.
+
+**Gmail app password:** sign in to the Gmail account → Google Account → *Security* → turn on
+*2-Step Verification* → search *App passwords* → create one named "EXIT" → copy the 16 letters into
+`SMTP_PASS`. Gmail sends about 500 emails a day from a personal account. Never commit this password.
 
 ## 4. Vercel project B: Exit Portal
 

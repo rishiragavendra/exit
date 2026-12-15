@@ -11,6 +11,9 @@ import { rateLimit } from '../middleware/rate-limit';
 import { chainNow, signRecovery } from '../services/chain';
 import { finalizeOnChain, startRecoveryOnChain } from '../services/relayer';
 import { publicUser } from './auth';
+import { requestIp, requestUserAgent } from '../middleware/session';
+import { logAuthEvent } from '../services/audit';
+import { alertEmail, deviceLabel, sendAlert } from '../services/email';
 
 const uint = z.string().regex(/^\d{1,78}$/);
 
@@ -52,6 +55,21 @@ export const recoveryRoutes = new Hono<AppEnv>()
       ],
     );
     deps.log.info('recovery.started', { userId: s.user.id, account, txHash });
+    const ip = requestIp(c);
+    const ua = requestUserAgent(c);
+    await logAuthEvent(deps, { kind: 'recovery_requested', userId: s.user.id, email: s.user.email, ip, userAgent: ua, detail: txHash });
+    await sendAlert(
+      deps,
+      s.user.email,
+      alertEmail(
+        'A new phone asked to take over your wallet',
+        [
+          'Someone signed in with your email code and started a "New phone request" for your EXIT wallet. Payments from your current phone are paused until the safety delay ends.',
+          'If this was you, wait for the delay to finish on the new phone. If it was NOT you, cancel it now from Safety Centre on your current phone, or from the Exit Portal with your backup key.',
+        ],
+        { ip, device: deviceLabel(ua) },
+      ),
+    );
     const after = await readAccountStatus(deps.chain.publicClient, account, deps.chain.deployment.token);
     return c.json({ txHash, executeAfter: after.pendingRecoveryAfter, user: publicUser(rows[0]!) });
   })

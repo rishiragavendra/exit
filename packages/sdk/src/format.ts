@@ -57,13 +57,22 @@ export function rateLabel(ratePaise = DEMO_INR_PER_USDC_PAISE): string {
   return `1 test USDC ≈ ${formatInrPaise(ratePaise)} (fixed demo rate)`;
 }
 
-/** "9000000001" / "+91 90000 00001" -> "+919000000001". Only Indian 10-digit numbers. */
+/**
+ * Phone numbers are in TEST MODE: any number with 6-15 digits is accepted (no SMS is sent).
+ *  - "+<digits>"            -> kept as given, e.g. "+14155550100"
+ *  - 12 digits starting 91  -> "+91..."
+ *  - anything else          -> India (+91) is assumed: "98765 43210" -> "+919876543210",
+ *                              "873882348" -> "+91873882348"
+ * A 10-digit Indian number always normalizes to the same "+91XXXXXXXXXX" as before, so payment links
+ * (whose on-chain idHash commits to this string) keep working.
+ */
 export function normalizePhone(input: string): string | null {
-  const digits = input.replace(/[^\d+]/g, '');
-  let d = digits.startsWith('+') ? digits.slice(1) : digits;
-  if (d.length === 10) d = `91${d}`;
-  if (!/^91\d{10}$/.test(d)) return null;
-  return `+${d}`;
+  const raw = input.trim();
+  const d = raw.replace(/\D/g, '');
+  if (raw.startsWith('+')) return /^\d{7,15}$/.test(d) ? `+${d}` : null;
+  if (d.length === 12 && d.startsWith('91')) return `+${d}`;
+  if (/^\d{6,13}$/.test(d)) return `+91${d}`;
+  return null;
 }
 
 export function isSyntheticPhone(e164: string): boolean {
@@ -72,12 +81,16 @@ export function isSyntheticPhone(e164: string): boolean {
 
 export function maskPhone(e164: string): string {
   const d = e164.replace(/\D/g, '');
-  return `+91 ••••• ${d.slice(-5)}`;
+  if (e164.startsWith('+91')) return `+91 ••••• ${d.slice(-5)}`;
+  return `+${d.slice(0, Math.max(1, d.length - 10))} ••••• ${d.slice(-4)}`;
 }
 
-export function prettyPhone(e164: string): string {
-  const d = e164.replace(/\D/g, '').slice(-10);
-  return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
+export function prettyPhone(e164: string | null | undefined): string {
+  if (!e164) return '';
+  const d = e164.replace(/\D/g, '');
+  if (e164.startsWith('+91') && d.length === 12) return `+91 ${d.slice(2, 7)} ${d.slice(7)}`;
+  if (e164.startsWith('+91')) return `+91 ${d.slice(2)}`;
+  return `+${d}`;
 }
 
 export function shortAddress(a: string): string {

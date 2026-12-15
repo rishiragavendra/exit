@@ -213,7 +213,7 @@ function DemoPaymentCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = async () => {
-    if (!user) return;
+    if (!user?.phone) return;
     setBusy(true);
     setError(null);
     try {

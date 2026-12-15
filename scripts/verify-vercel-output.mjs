@@ -8,6 +8,7 @@ import { existsSync, readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { root, log, fail } from './lib/common.mjs';
@@ -16,6 +17,24 @@ import { ANVIL_KEYS } from './lib/local-keys.mjs';
 const out = join(root, '.vercel', 'output');
 const port = 3999;
 const pgPort = 55432;
+// A throwaway SMTP inbox, so the bundled function sends a real email code (production mode never shows codes).
+const { SMTPServer } = createRequire(join(root, 'apps', 'api', 'package.json'))('smtp-server');
+const inbox = [];
+const smtp = new SMTPServer({
+  secure: false,
+  logger: false,
+  onAuth: (_a, _s, cb) => cb(null, { user: 'verify' }),
+  onData(stream, _s, cb) {
+    let raw = '';
+    stream.on('data', (d) => (raw += d));
+    stream.on('end', () => {
+      inbox.push(raw);
+      cb();
+    });
+  },
+});
+const smtpPort = 2526;
+await new Promise((r) => smtp.listen(smtpPort, '127.0.0.1', r));
 const pg = new PGlite();
 await pg.waitReady;
 const pgServer = new PGLiteSocketServer({ db: pg, port: pgPort, host: '127.0.0.1' });
@@ -32,6 +51,11 @@ Object.assign(process.env, {
   DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${pgPort}/postgres?sslmode=disable`,
   DATA_DIR: mkdtempSync(join(tmpdir(), 'exit-vercel-')),
   LOG_LEVEL: 'warn',
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: String(smtpPort),
+  SMTP_USER: 'verify@example.test',
+  SMTP_PASS: 'verify-password',
+  SMTP_TLS_REJECT_UNAUTHORIZED: 'false', // local inbox has a self-signed certificate
 });
 const { default: handler } = await import(pathToFileURL(join(out, 'functions', 'api.func', 'index.mjs')).href);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
@@ -59,14 +83,23 @@ try {
   check('GET /api/health', h.ok === true, JSON.stringify(h.checks?.chain?.contractsDeployed));
   const c = await fetch(`${base}/api/config`).then((r) => r.json());
   check('GET /api/config', c.chainId === 31337 && !!c.deployment?.factory, c.deployment?.factory);
-  const otp = await fetch(`${base}/api/auth/otp/request`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-exit-client': 'web', origin: base }, body: JSON.stringify({ phone: '9000077777' }) });
+  const H = { 'content-type': 'application/json', 'x-exit-client': 'web', origin: base };
+  const otp = await fetch(`${base}/api/auth/email/request`, { method: 'POST', headers: H, body: JSON.stringify({ email: 'verify.user@example.test' }) });
   const oj = await otp.json();
-  check('POST /api/auth/otp/request', otp.status === 200 && /^\d{6}$/.test(oj.testCode ?? ''), `status ${otp.status}`);
-  const v = await fetch(`${base}/api/auth/otp/verify`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-exit-client': 'web', origin: base }, body: JSON.stringify({ challengeId: oj.challengeId, code: oj.testCode }) });
+  check('POST /api/auth/email/request sends an email (no code in response)', otp.status === 200 && oj.delivery === 'smtp' && !oj.devCode, `status ${otp.status} ${oj.error?.message ?? ''}`);
+  const mailed = /(\d{6}) is your EXIT verification code/.exec(inbox.at(-1) ?? '')?.[1];
+  check('email arrived with a 6-digit code', !!mailed);
+  const v = await fetch(`${base}/api/auth/email/verify`, { method: 'POST', headers: H, body: JSON.stringify({ challengeId: oj.challengeId, code: mailed }) });
   const cookie = v.headers.get('set-cookie') ?? '';
-  check('POST /api/auth/otp/verify sets session cookie', v.status === 200 && /exit_session=/.test(cookie), cookie.split(';').slice(1, 4).join(';'));
-  const me = await fetch(`${base}/api/auth/me?x=1`, { headers: { cookie: cookie.split(';')[0] } }).then((r) => r.json());
-  check('GET /api/auth/me with query string', me.user?.phone === '+919000077777');
+  check('POST /api/auth/email/verify sets session cookie', v.status === 200 && /exit_session=/.test(cookie), cookie.split(';').slice(1, 4).join(';'));
+  const C = { ...H, cookie: cookie.split(';')[0] };
+  const pr = await fetch(`${base}/api/auth/phone/request`, { method: 'POST', headers: C, body: JSON.stringify({ phone: '98877665544' }) }).then((r) => r.json());
+  const pv = await fetch(`${base}/api/auth/phone/verify`, { method: 'POST', headers: C, body: JSON.stringify({ challengeId: pr.challengeId, code: pr.testCode }) });
+  check('phone (test mode) links any number', pv.status === 200, `status ${pv.status}`);
+  const me = await fetch(`${base}/api/auth/me?x=1`, { headers: { cookie: C.cookie } }).then((r) => r.json());
+  check('GET /api/auth/me with query string', me.user?.email === 'verify.user@example.test' && me.user?.phone === '+9198877665544', `${me.user?.email} ${me.user?.phone}`);
+  const sessions = await fetch(`${base}/api/auth/sessions`, { headers: { cookie: C.cookie } }).then((r) => r.json());
+  check('session log lists the session', sessions.sessions?.[0]?.current === true && sessions.sessions[0].status === 'active');
   const html = await fetch(`${base}/safety/drill`).then((r) => r.text());
   check('SPA fallback serves index.html', html.includes('<div id="root">'));
   const nf = await fetch(`${base}/api/nope`);
@@ -77,6 +110,7 @@ try {
   check('requests', false, String(e));
 } finally {
   server.close();
+  smtp.close();
   await pgServer.stop().catch(() => {});
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);

@@ -61,7 +61,7 @@ export async function increaseTime(rpcUrl: string, seconds: number) {
   await rpc(rpcUrl, 'evm_mine', []);
 }
 
-export async function makeTestApp(rpcUrl: string) {
+export async function makeTestApp(rpcUrl: string, extraEnv: Record<string, string> = {}) {
   const verifierAddress = privateKeyToAccount(ANVIL_KEYS.verifier).address;
   const deployment = (await deployAll({ network: 'local', rpcUrl, deployerKey: ANVIL_KEYS.deployer, verifierAddress, write: false, log: () => {} })) as Deployment;
   const env = loadEnv({
@@ -75,6 +75,7 @@ export async function makeTestApp(rpcUrl: string) {
     EXIT_ORIGIN: 'http://exit.localhost:5174',
     DEMO_SENDER: 'true',
     LOG_LEVEL: 'error',
+    ...extraEnv,
   });
   const db = await openDb({ dataDir: '', memory: true });
   const deps: Deps = { env, db, chain: makeChainCtx(env, deployment), log: makeLogger('error') };
@@ -152,12 +153,18 @@ export class Client {
     }
     return { status: res.status, json };
   }
-  async login(phone: string) {
-    const r = await this.req('POST', '/api/auth/otp/request', { phone });
-    if (r.status !== 200) throw new Error(`otp request failed: ${JSON.stringify(r.json)}`);
-    const v = await this.req('POST', '/api/auth/otp/verify', { challengeId: r.json.challengeId, code: r.json.testCode });
-    if (v.status !== 200) throw new Error(`otp verify failed: ${JSON.stringify(v.json)}`);
-    return v.json.user;
+  /** Email sign-in (code shown on screen: tests run without SMTP), then links the phone in test mode. */
+  async login(phone: string, email = `u${phone.replace(/\D/g, '')}@example.test`) {
+    const r = await this.req('POST', '/api/auth/email/request', { email });
+    if (r.status !== 200) throw new Error(`email code request failed: ${JSON.stringify(r.json)}`);
+    const v = await this.req('POST', '/api/auth/email/verify', { challengeId: r.json.challengeId, code: r.json.devCode });
+    if (v.status !== 200) throw new Error(`email verify failed: ${JSON.stringify(v.json)}`);
+    if (v.json.user.phone) return v.json.user;
+    const p = await this.req('POST', '/api/auth/phone/request', { phone });
+    if (p.status !== 200) throw new Error(`phone code request failed: ${JSON.stringify(p.json)}`);
+    const pv = await this.req('POST', '/api/auth/phone/verify', { challengeId: p.json.challengeId, code: p.json.testCode });
+    if (pv.status !== 200) throw new Error(`phone verify failed: ${JSON.stringify(pv.json)}`);
+    return pv.json.user;
   }
   async sponsor(op: UserOperationV06, intentId = crypto.randomUUID()) {
     return this.req('POST', '/api/sponsor/userop', { intentId, userOp: serializeUserOp(op) });

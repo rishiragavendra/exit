@@ -1,7 +1,9 @@
 /**
  * Live end-to-end check against a deployed EXIT (Base Sepolia). Not part of the unit suite.
  *   npx tsx test/live-e2e.ts https://exit-proof-wallet.vercel.app https://exit-proof-backup.vercel.app <portalRelayerKey>
- * Uses fresh synthetic +91 90000 xxxxx numbers and software passkeys; spends only test ETH.
+ * Uses fresh test-mode phone numbers and software passkeys; spends only test ETH.
+ * Sign-in is by email code. This script can only read codes from a deployment that shows them on screen
+ * (development, no SMTP). A deployment that really emails codes is checked in the browser instead.
  */
 import { createHash, generateKeyPairSync, sign as nodeSign, type KeyObject } from 'node:crypto';
 import { createWalletClient, http, type Address, type Hex } from 'viem';
@@ -85,11 +87,17 @@ class Client {
     return { status: res.status, json };
   }
   async login(phone: string) {
-    const r = await this.req('POST', '/api/auth/otp/request', { phone });
-    if (r.status !== 200) throw new Error(`otp request ${r.status}: ${JSON.stringify(r.json)}`);
-    const v = await this.req('POST', '/api/auth/otp/verify', { challengeId: r.json.challengeId, code: r.json.testCode });
-    if (v.status !== 200) throw new Error(`otp verify ${v.status}: ${JSON.stringify(v.json)}`);
-    return v.json.user;
+    const email = `live.${phone}@example.test`;
+    const r = await this.req('POST', '/api/auth/email/request', { email });
+    if (r.status !== 200) throw new Error(`email code request ${r.status}: ${JSON.stringify(r.json)}`);
+    if (!r.json.devCode) throw new Error('This deployment emails its codes (SMTP is on), so this script cannot read them. Test sign-in in the browser.');
+    const v = await this.req('POST', '/api/auth/email/verify', { challengeId: r.json.challengeId, code: r.json.devCode });
+    if (v.status !== 200) throw new Error(`email verify ${v.status}: ${JSON.stringify(v.json)}`);
+    if (v.json.user.phone) return v.json.user;
+    const p = await this.req('POST', '/api/auth/phone/request', { phone });
+    const pv = await this.req('POST', '/api/auth/phone/verify', { challengeId: p.json.challengeId, code: p.json.testCode });
+    if (pv.status !== 200) throw new Error(`phone verify ${pv.status}: ${JSON.stringify(pv.json)}`);
+    return pv.json.user;
   }
   sponsor(op: UserOperationV06, intentId: string = crypto.randomUUID()) {
     return this.req('POST', '/api/sponsor/userop', { intentId, userOp: serializeUserOp(op) });
@@ -132,10 +140,10 @@ async function main() {
 
   // 2. auth + security
   const a = new Client();
-  const bad = await a.req('POST', '/api/auth/otp/request', { phone: '9876543210' });
-  check('rejects non-synthetic phone numbers', bad.status === 400);
+  const bad = await a.req('POST', '/api/auth/email/request', { email: 'not-an-email' });
+  check('rejects invalid email addresses', bad.status === 400);
   const userA = await a.login(A_PHONE);
-  check('OTP sign-in sets a session', !!userA && a.cookie.includes('exit_session'), a.cookie.split('=')[0]);
+  check('email OTP sign-in sets a session', !!userA && a.cookie.includes('exit_session'), a.cookie.split('=')[0]);
   check('session cookie works (/auth/me)', (await a.req('GET', '/api/auth/me')).json?.user?.phone?.endsWith(A_PHONE));
   check('blocks cross-site writes (bad Origin)', (await a.req('POST', '/api/auth/logout', {}, { origin: 'https://evil.example' })).status === 403);
   check('blocks writes without client header', (await a.req('POST', '/api/auth/logout', {}, { 'x-exit-client': '' })).status === 403);

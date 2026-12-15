@@ -35,8 +35,23 @@ export async function getCredentials(a: { cdp: CDPSession; id: string }): Promis
   return credentials;
 }
 
+export function randomTestEmail(tag = 'e2e'): string {
+  return `${tag}.${Date.now().toString(36)}${Math.floor(Math.random() * 1e6)}@example.test`;
+}
+
+/** After the email code: the test-mode phone step (any number; code shown on screen). */
+export async function addPhone(page: Page, phone: string) {
+  await page.getByRole('heading', { name: 'Add your phone number.' }).waitFor();
+  await page.getByLabel('Mobile number').fill(phone);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const code = (await page.locator('.test-code b').innerText()).trim();
+  await page.locator('#phone-otp').fill(code);
+  await page.getByRole('button', { name: 'Verify number' }).click();
+}
+
+/** Any number works in test mode; use ordinary-looking 10-digit numbers. */
 export function randomTestPhone(): string {
-  return `90000${String(Math.floor(Math.random() * 100000)).padStart(5, '0')}`;
+  return `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
 }
 
 export async function setTheme(page: Page, theme: 'obsidian-vault' | 'lunar-finance') {

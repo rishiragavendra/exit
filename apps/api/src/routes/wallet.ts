@@ -5,7 +5,8 @@ import { findKeyIndex, maskPhone, normalizePhone, readKeys } from '@exit/sdk';
 import type { AppEnv, UserRow } from '../context';
 import { badRequest, conflict } from '../errors';
 import { body } from '../middleware/validation';
-import { requireAccount, requireSession } from '../middleware/session';
+import { requestIp, requestUserAgent, requireAccount, requirePhone, requireSession } from '../middleware/session';
+import { logAuthEvent } from '../services/audit';
 import { rateLimit } from '../middleware/rate-limit';
 import { createAccount } from '../services/relayer';
 import { publicUser } from './auth';
@@ -15,7 +16,7 @@ const uint = z.string().regex(/^\d{1,78}$/, 'expected a decimal integer');
 export const walletRoutes = new Hono<AppEnv>()
   /** Creates (or returns) the user's smart account for their first everyday passkey. */
   .post('/', async (c) => {
-    const s = requireSession(c);
+    const s = requirePhone(c);
     const deps = c.get('deps');
     const input = await body(
       c,
@@ -33,7 +34,7 @@ export const walletRoutes = new Hono<AppEnv>()
       if (s.user.app_key_x === input.x && s.user.app_key_y === input.y) {
         return c.json({ user: publicUser(s.user), txHash: null });
       }
-      throw conflict('This phone number already has a wallet. Use "New phone request" to move it to this device.');
+      throw conflict('This account already has a wallet. Use "New phone request" to move it to this device.');
     }
     await rateLimit(deps.db, `wallet:create:${s.user.id}`, 5, 3600);
     const { account, txHash, blockNumber } = await createAccount(deps.chain, x, y);
@@ -46,6 +47,7 @@ export const walletRoutes = new Hono<AppEnv>()
       [account, input.credentialId, input.x, input.y, blockNumber.toString(), input.displayName?.replace(/[<>]/g, '') ?? null, s.user.id],
     );
     deps.log.info('wallet.created', { userId: s.user.id, account, txHash });
+    await logAuthEvent(deps, { kind: 'wallet_created', userId: s.user.id, email: s.user.email, ip: requestIp(c), userAgent: requestUserAgent(c), detail: account });
     return c.json({ user: publicUser(rows[0]!), txHash });
   })
   /**
@@ -78,7 +80,7 @@ export const walletRoutes = new Hono<AppEnv>()
     await rateLimit(deps.db, `lookup:${s.user.id}`, 60, 600);
     const { phone } = await body(c, z.object({ phone: z.string().min(5).max(20) }));
     const e164 = normalizePhone(phone);
-    if (!e164) throw badRequest('Enter a 10-digit mobile number.');
+    if (!e164) throw badRequest('Enter a phone number with 6 to 15 digits.');
     const rows = await deps.db.query<{ account: string | null; display_name: string | null }>(
       `SELECT account, display_name FROM users WHERE phone = $1`,
       [e164],

@@ -14,8 +14,9 @@ prove your exit."
 
 1. **Landing** (`http://app.localhost:5173`). Toggle **Obsidian ↔ Lunar**: it switches instantly with no
    reload.
-2. **Get started** → number `90000 00001` → **Continue**. The test OTP appears on screen ("synthetic OTP,
-   no SMS") → **Verify code**.
+2. **Get started** → your email → **Continue** → enter the 6-digit code from the email → **Verify code**.
+   (Local run without SMTP settings: the code is shown on screen.) Then **Add your phone number**: any
+   number works in test mode, the code is shown on screen → **Verify number**.
 3. **Make it yours** → name *Riya* → **Secure my account** → the Windows Hello / passkey prompt appears.
    The wallet contract is deployed and Home shows **Backup not set up** with a daily limit of ₹2,112.50
    (25 test USDC).

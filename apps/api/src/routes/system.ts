@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { formatEther } from 'viem';
 import { DEMO_INR_PER_USDC_PAISE, getChain } from '@exit/config';
 import type { AppEnv } from '../context';
+import { emailDelivery } from '../env';
 
 export const systemRoutes = new Hono<AppEnv>()
   .get('/health', async (c) => {
@@ -36,6 +37,10 @@ export const systemRoutes = new Hono<AppEnv>()
       ok = false;
       checks.chain = { ok: false, error: 'RPC unreachable', detail: String(e).slice(0, 200) };
     }
+    const delivery = emailDelivery(deps.env);
+    // Email sign-in is required: on a deployment that cannot send codes nobody can sign in.
+    checks.email = { ok: delivery !== 'off', delivery, ...(delivery === 'off' ? { problem: 'SMTP_HOST, SMTP_USER and SMTP_PASS must be set' } : {}) };
+    if (delivery === 'off') ok = false;
     return c.json({ ok, service: 'exit-api', checks }, ok ? 200 : 503);
   })
   /** Public, non-secret runtime configuration for the main web app. */
@@ -51,6 +56,8 @@ export const systemRoutes = new Hono<AppEnv>()
       appOrigin: deps.env.APP_ORIGIN,
       exitOrigin: deps.env.EXIT_ORIGIN,
       demoSender: deps.env.DEMO_SENDER,
+      emailDelivery: emailDelivery(deps.env),
+      phoneMode: 'test',
       inrRatePaise: DEMO_INR_PER_USDC_PAISE.toString(),
       relayer: deps.chain.relayer.account.address,
       deployment: d,

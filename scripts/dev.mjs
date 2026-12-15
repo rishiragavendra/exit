@@ -132,7 +132,7 @@ async function main() {
   console.log(`  API health    http://127.0.0.1:${ports.api}/api/health  -> ${health?.ok ? color.green('healthy') : color.red('check .run/api.log')}`);
   console.log(`  Chain RPC     http://127.0.0.1:${ports.anvil}  (chain 31337)`);
   console.log('');
-  console.log(color.dim('  Use Chrome or Edge. Test numbers: 90000 00000 - 90000 99999. The OTP is shown on screen.'));
+  console.log(color.dim('  Use Chrome or Edge. Sign in with any email (code shown on screen unless SMTP_* is set in .env); any phone number works (test mode).'));
   console.log(color.dim('  KILL THE APP demo: run kill-demo.bat (stops only the main app + API).'));
   console.log(color.dim('  Press Ctrl+C here or run stop.bat to stop everything.'));
   console.log('');

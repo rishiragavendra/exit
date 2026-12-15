@@ -38,7 +38,7 @@ export function SendPage() {
     e.preventDefault();
     setError(null);
     const phone = normalizePhone(draft.phone);
-    if (!phone) return setError('Enter the recipient\'s 10-digit mobile number.');
+    if (!phone) return setError('Enter the recipient\'s phone number (6 to 15 digits).');
     if (phone === user?.phone) return setError('That is your own number. Use Receive to get money.');
     if (!usdc || amountError) return setError(amountError ?? 'Enter an amount.');
     if (status && usdc > status.balance) return setError('That is more than your balance.');
@@ -63,7 +63,7 @@ export function SendPage() {
               id="to"
               className="input tabular"
               inputMode="numeric"
-              placeholder="90000 43210"
+              placeholder="98765 43210"
               autoComplete="tel-national"
               value={draft.phone}
               onChange={(e) => setDraft({ phone: e.target.value.replace(/[^\d +]/g, '').slice(0, 14) })}

@@ -55,6 +55,14 @@ describe('phones', () => {
     expect(normalizePhone('90000 00001')).toBe('+919000000001');
     expect(normalizePhone('+91 90000-00001')).toBe('+919000000001');
     expect(normalizePhone('12345')).toBeNull();
+    // test mode: any 6-15 digit number; +91 assumed; existing 10-digit numbers unchanged
+    expect(normalizePhone('98765 43210')).toBe('+919876543210');
+    expect(normalizePhone('873882348')).toBe('+91873882348');
+    expect(normalizePhone('98877665544')).toBe('+9198877665544');
+    expect(normalizePhone('919876543210')).toBe('+919876543210');
+    expect(normalizePhone('+1 415 555 0100')).toBe('+14155550100');
+    expect(normalizePhone('+123')).toBeNull();
+    expect(normalizePhone('1234567890123456')).toBeNull();
     expect(isSyntheticPhone('+919000000001')).toBe(true);
     expect(isSyntheticPhone('+919876543210')).toBe(false);
     expect(maskPhone('+919000043210')).toBe('+91 ••••• 43210');

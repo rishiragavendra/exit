@@ -301,11 +301,11 @@ export async function readActivity(deps: Deps, user: UserRow, limit = 50): Promi
   const labels = new Map<string, string>();
   if (cps.length) {
     const placeholders = cps.map((_, i) => `$${i + 1}`).join(', ');
-    const found = await deps.db.query<{ account: string; display_name: string | null; phone: string }>(
+    const found = await deps.db.query<{ account: string; display_name: string | null; phone: string | null }>(
       `SELECT account, display_name, phone FROM users WHERE lower(account) IN (${placeholders})`,
       cps,
     );
-    for (const f of found) labels.set(f.account.toLowerCase(), f.display_name ? `${f.display_name} · ${maskPhone(f.phone)}` : maskPhone(f.phone));
+    for (const f of found) labels.set(f.account.toLowerCase(), f.display_name ? `${f.display_name} · ${f.phone ? maskPhone(f.phone) : 'EXIT'}` : f.phone ? maskPhone(f.phone) : 'EXIT user');
   }
   const nameOf = (addr: string) => {
     const a = addr.toLowerCase();

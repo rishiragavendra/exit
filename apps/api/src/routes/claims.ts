@@ -28,11 +28,14 @@ export const claimRoutes = new Hono<AppEnv>()
     if (claim.sender.toLowerCase() === deps.chain.relayer.account.address.toLowerCase()) {
       senderLabel = 'Asha (EXIT demo sender)';
     } else {
-      const rows = await deps.db.query<{ display_name: string | null; phone: string }>(
+      const rows = await deps.db.query<{ display_name: string | null; phone: string | null }>(
         `SELECT display_name, phone FROM users WHERE lower(account) = lower($1)`,
         [claim.sender],
       );
-      if (rows[0]) senderLabel = rows[0].display_name ? `${rows[0].display_name} (${maskPhone(rows[0].phone)})` : maskPhone(rows[0].phone);
+      if (rows[0]) {
+        const masked = rows[0].phone ? maskPhone(rows[0].phone) : 'EXIT user';
+        senderLabel = rows[0].display_name ? `${rows[0].display_name} (${masked})` : masked;
+      }
     }
     return c.json({ claimId, senderLabel });
   })
@@ -51,7 +54,7 @@ export const claimRoutes = new Hono<AppEnv>()
     if (claim.status !== ClaimStatus.OPEN) throw badRequest('This payment has already been claimed, cancelled or refunded.');
     const now = await chainNow(deps.chain);
     if (claim.expiry < now) throw badRequest('This payment link has expired. The sender can get a refund.');
-    if (computeIdHash(s.user.phone, linkSecret as Hex).toLowerCase() !== claim.idHash.toLowerCase()) {
+    if (!s.user.phone || computeIdHash(s.user.phone, linkSecret as Hex).toLowerCase() !== claim.idHash.toLowerCase()) {
       throw forbidden('This payment was sent to a different phone number, or the link is incomplete.');
     }
     const deadline = BigInt(Math.min(now + ATTESTATION_TTL_SEC, claim.expiry));
@@ -68,7 +71,7 @@ export const claimRoutes = new Hono<AppEnv>()
     if (!deps.env.DEMO_SENDER) throw forbidden('The demo sender is turned off on this deployment.');
     const input = await body(c, z.object({ phone: z.string().min(5).max(20), amount: z.string().min(1).max(20) }));
     const phone = normalizePhone(input.phone);
-    if (!phone || !/^\+9190000\d{5}$/.test(phone)) throw badRequest('Use a synthetic test number (+91 90000 xxxxx).');
+    if (!phone) throw badRequest('Enter a phone number with 6 to 15 digits.');
     let amount: bigint;
     try {
       amount = parseUsdc(input.amount);

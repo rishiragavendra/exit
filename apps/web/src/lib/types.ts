@@ -8,6 +8,9 @@ export interface PublicConfig {
   appOrigin: string;
   exitOrigin: string;
   demoSender: boolean;
+  /** smtp: real email codes · screen: local development, code shown on screen · off: not configured */
+  emailDelivery: 'smtp' | 'screen' | 'off';
+  phoneMode: 'test';
   inrRatePaise: string;
   relayer: string;
   deployment: Deployment;
@@ -15,7 +18,11 @@ export interface PublicConfig {
 
 export interface User {
   id: string;
-  phone: string;
+  email: string | null;
+  emailVerified: boolean;
+  /** Test mode: any number, no SMS. Null until added after email sign-in. */
+  phone: string | null;
+  phoneMode: 'test';
   displayName: string | null;
   account: `0x${string}` | null;
   appCredentialId: string | null;

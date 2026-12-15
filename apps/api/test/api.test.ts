@@ -35,6 +35,9 @@ const riyaExit = new SoftPasskey('http://exit.localhost:5174', 'exit.localhost')
 const riyaNewPhone = new SoftPasskey(APP_ORIGIN, 'app.localhost');
 const arjunApp = new SoftPasskey(APP_ORIGIN, 'app.localhost');
 
+/** Lets a test ask for another code for the same email/phone without waiting out the resend cooldown. */
+const skipCooldowns = () => deps.db.query(`UPDATE otp_challenges SET created_at = created_at - interval '1 hour'`);
+
 const status = () => readAccountStatus(deps.chain.publicClient, riyaAccount, deployment.token);
 
 async function claimViaSponsor(client: Client, account: Address, key: SoftPasskey, keyIndex: bigint, claimId: Hex, secret: Hex) {
@@ -72,26 +75,88 @@ describe('EXIT API against a real local chain', () => {
     expect(r.json.checks.chain.verifierMatchesDeployment).toBe(true);
   });
 
-  it('runs the synthetic OTP lifecycle', async () => {
-    const bad = await riya.req('POST', '/api/auth/otp/request', { phone: '9876543210' });
+  it('runs the email OTP lifecycle (primary sign-in)', async () => {
+    const bad = await riya.req('POST', '/api/auth/email/request', { email: 'not-an-email' });
     expect(bad.status).toBe(400);
-    const r = await riya.req('POST', '/api/auth/otp/request', { phone: '90000 00001' });
+    const r = await riya.req('POST', '/api/auth/email/request', { email: '  Riya.Test@Example.COM ' });
     expect(r.status).toBe(200);
-    expect(r.json.testCode).toMatch(/^\d{6}$/);
-    const cooldown = await riya.req('POST', '/api/auth/otp/request', { phone: '90000 00001' });
+    expect(r.json.email).toBe('riya.test@example.com');
+    expect(r.json.delivery).toBe('screen'); // no SMTP in tests: development code on screen
+    expect(r.json.devCode).toMatch(/^\d{6}$/);
+    const cooldown = await riya.req('POST', '/api/auth/email/request', { email: 'riya.test@example.com' });
     expect(cooldown.status).toBe(429);
-    const wrongCode = r.json.testCode === '000000' ? '111111' : '000000';
-    const wrong = await riya.req('POST', '/api/auth/otp/verify', { challengeId: r.json.challengeId, code: wrongCode });
+    const wrongCode = r.json.devCode === '000000' ? '111111' : '000000';
+    const wrong = await riya.req('POST', '/api/auth/email/verify', { challengeId: r.json.challengeId, code: wrongCode });
     expect(wrong.status).toBe(400);
     expect(wrong.json.error.message).toMatch(/attempts? left/);
-    const ok = await riya.req('POST', '/api/auth/otp/verify', { challengeId: r.json.challengeId, code: r.json.testCode });
+    const ok = await riya.req('POST', '/api/auth/email/verify', { challengeId: r.json.challengeId, code: r.json.devCode });
     expect(ok.status).toBe(200);
-    expect(ok.json.user.phone).toBe(RIYA);
+    expect(ok.json.isNew).toBe(true);
+    expect(ok.json.user.email).toBe('riya.test@example.com');
+    expect(ok.json.user.emailVerified).toBe(true);
+    expect(ok.json.user.phone).toBeNull();
     expect(riya.cookie).toMatch(/^exit_session=/);
-    const reuse = await new Client(app).req('POST', '/api/auth/otp/verify', { challengeId: r.json.challengeId, code: r.json.testCode });
+    const reuse = await new Client(app).req('POST', '/api/auth/email/verify', { challengeId: r.json.challengeId, code: r.json.devCode });
     expect(reuse.status).toBe(400);
+    // no wallet without a phone number
+    const early = await riya.req('POST', '/api/wallet', { credentialId: riyaApp.credentialId, x: riyaApp.x.toString(), y: riyaApp.y.toString() });
+    expect(early.status).toBe(403);
+  });
+
+  it('links a phone number in test mode (any number works)', async () => {
+    const bad = await riya.req('POST', '/api/auth/phone/request', { phone: '123' });
+    expect(bad.status).toBe(400);
+    const anon = await new Client(app).req('POST', '/api/auth/phone/request', { phone: '9876543210' });
+    expect(anon.status).toBe(401);
+    // non-"90000" numbers are accepted now (test mode, no SMS)
+    const p = await riya.req('POST', '/api/auth/phone/request', { phone: '90000 00001' });
+    expect(p.status).toBe(200);
+    expect(p.json.phone).toBe(RIYA);
+    expect(p.json.delivery).toBe('test');
+    const v = await riya.req('POST', '/api/auth/phone/verify', { challengeId: p.json.challengeId, code: p.json.testCode });
+    expect(v.status).toBe(200);
+    expect(v.json.user.phone).toBe(RIYA);
     const me = await riya.req('GET', '/api/auth/me');
     expect(me.json.user.phone).toBe(RIYA);
+    expect(me.json.user.email).toBe('riya.test@example.com');
+    // the same number cannot be taken by a different email
+    const other = new Client(app);
+    await other.login('9876543210', 'someone@example.test');
+    await skipCooldowns();
+    const steal = await other.req('POST', '/api/auth/phone/request', { phone: RIYA });
+    expect(steal.status).toBe(200);
+    const stealV = await other.req('POST', '/api/auth/phone/verify', { challengeId: steal.json.challengeId, code: steal.json.testCode });
+    expect(stealV.status).toBe(409);
+    // odd lengths are fine in test mode
+    const odd = new Client(app);
+    const u = await odd.login('873882348', 'odd@example.test');
+    expect(u.phone).toBe('+91873882348');
+  });
+
+  it('logs sessions and security events and can revoke other devices', async () => {
+    const second = new Client(app);
+    await skipCooldowns();
+    const r = await second.req('POST', '/api/auth/email/request', { email: 'riya.test@example.com' });
+    const v = await second.req('POST', '/api/auth/email/verify', { challengeId: r.json.challengeId, code: r.json.devCode });
+    expect(v.status).toBe(200);
+    expect(v.json.isNew).toBe(false);
+    expect(v.json.user.phone).toBe(RIYA);
+    const list = await riya.req('GET', '/api/auth/sessions');
+    expect(list.status).toBe(200);
+    const active = list.json.sessions.filter((s: { status: string }) => s.status === 'active');
+    expect(active.length).toBe(2);
+    expect(list.json.sessions.filter((s: { current: boolean }) => s.current)).toHaveLength(1);
+    const events = await riya.req('GET', '/api/auth/events');
+    const kinds = events.json.events.map((e: { kind: string }) => e.kind);
+    expect(kinds).toEqual(expect.arrayContaining(['email_code_sent', 'email_code_failed', 'signup', 'phone_linked', 'login']));
+    const revoke = await riya.req('POST', '/api/auth/sessions/revoke-others', {});
+    expect(revoke.json.revoked).toBe(1);
+    const kicked = await second.req('GET', '/api/auth/me');
+    expect(kicked.json.user).toBeNull();
+    const after = await riya.req('GET', '/api/auth/sessions');
+    expect(after.json.sessions.some((s: { status: string; endedReason: string }) => s.status === 'signed_out' && s.endedReason === 'revoked')).toBe(true);
+    const me = await riya.req('GET', '/api/auth/me');
+    expect(me.json.user.email).toBe('riya.test@example.com');
   });
 
   it('blocks cross-site writes', async () => {

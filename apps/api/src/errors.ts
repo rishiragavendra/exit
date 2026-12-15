@@ -13,7 +13,7 @@ export class ApiError extends Error {
 }
 
 export const badRequest = (message: string, detail?: unknown) => new ApiError(400, 'bad_request', message, detail);
-export const unauthorized = (message = 'Please verify your phone number again.') => new ApiError(401, 'unauthorized', message);
+export const unauthorized = (message = 'Please sign in again with your email.') => new ApiError(401, 'unauthorized', message);
 export const forbidden = (message: string) => new ApiError(403, 'forbidden', message);
 export const notFound = (message: string) => new ApiError(404, 'not_found', message);
 export const conflict = (message: string) => new ApiError(409, 'conflict', message);

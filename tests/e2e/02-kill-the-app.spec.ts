@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { APP, EXIT, addAuthenticator, getCredentials, randomTestPhone, setTheme, type VirtualCredential } from './helpers';
+import { APP, EXIT, addAuthenticator, addPhone, getCredentials, randomTestEmail, randomTestPhone, setTheme, type VirtualCredential } from './helpers';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shots = join(here, '..', 'screenshots');
@@ -13,7 +13,7 @@ const snap = async (page: import('@playwright/test').Page, name: string) => {
   await page.screenshot({ path: join(shots, `${name}.png`), fullPage: false });
 };
 
-test('KILL THE APP: onboard by phone, claim, enroll backup, drill, pay, then withdraw with the app and API off', async ({ browser }) => {
+test('KILL THE APP: sign up by email + phone, claim, enroll backup, drill, pay, then withdraw with the app and API off', async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   const appAuth = await addAuthenticator(page);
@@ -29,12 +29,13 @@ test('KILL THE APP: onboard by phone, claim, enroll backup, drill, pay, then wit
   expect(await page.evaluate(() => (window as any).__exitMarker)).toBe(marker); // no reload
   await snap(page, '01-landing-lunar');
 
-  // ---- phone + OTP (theme switch must not clear the form)
+  // ---- email + OTP (theme switch must not clear the form), then the test-mode phone step
+  const email = randomTestEmail('kill');
   await page.getByRole('button', { name: 'Get started' }).click();
-  await page.getByLabel('Mobile number').fill(phone);
+  await page.getByLabel('Email address').fill(email);
   await setTheme(page, 'obsidian-vault');
-  await expect(page.getByLabel('Mobile number')).toHaveValue(phone);
-  await snap(page, '02-phone-obsidian');
+  await expect(page.getByLabel('Email address')).toHaveValue(email);
+  await snap(page, '02-email-obsidian');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: "Confirm it's you." })).toBeVisible();
   const code = (await page.locator('.test-code b').innerText()).trim();
@@ -44,6 +45,7 @@ test('KILL THE APP: onboard by phone, claim, enroll backup, drill, pay, then wit
   await expect(page.locator('#otp')).toHaveValue(code);
   await snap(page, '03-otp-lunar');
   await page.getByRole('button', { name: 'Verify code' }).click();
+  await addPhone(page, phone);
 
   // ---- passkey + wallet creation
   await expect(page.getByRole('heading', { name: 'Make it yours.' })).toBeVisible();

@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Alert, Button, Icon } from '@exit/ui';
-import { prettyPhone } from '@exit/sdk';
 import { FlowLayout } from '../../layouts/FlowLayout';
 import { api, errorMessage } from '../../lib/api';
 import type { User } from '../../lib/types';
 import { useSession } from '../../state/session';
-import { returnTo } from '../../state/payment-draft';
-import { deviceMark, otpTicket, type OtpTicket } from './onboarding';
+import { emailTicket, nextStep, type EmailTicket } from './onboarding';
 
+const RESEND_SEC = 30;
+
+/** Step 2: the six-digit code from the email. */
 export function OtpPage() {
   const navigate = useNavigate();
   const { setUser } = useSession();
-  const [ticket, setTicket] = useState<OtpTicket | null>(() => otpTicket.load());
+  const [ticket, setTicket] = useState<EmailTicket | null>(() => emailTicket.load());
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [cooldown, setCooldown] = useState(15);
+  const [cooldown, setCooldown] = useState(RESEND_SEC);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -32,12 +34,10 @@ export function OtpPage() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ user: User }>('/auth/otp/verify', { body: { challengeId: ticket.challengeId, code } });
-      otpTicket.clear();
+      const r = await api<{ user: User }>('/auth/email/verify', { body: { challengeId: ticket.challengeId, code } });
+      emailTicket.clear();
       setUser(r.user);
-      if (!r.user.account) navigate('/secure', { replace: true });
-      else if (deviceMark.is(r.user.account)) navigate(returnTo.take() ?? '/home', { replace: true });
-      else navigate('/welcome-back', { replace: true });
+      navigate(nextStep(r.user), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setCode('');
@@ -49,13 +49,15 @@ export function OtpPage() {
 
   const resend = async () => {
     setError(null);
+    setInfo(null);
     try {
-      const r = await api<OtpTicket>('/auth/otp/request', { body: { phone: ticket.phone } });
-      const t = { challengeId: r.challengeId, phone: r.phone, testCode: r.testCode, expiresAt: r.expiresAt };
-      otpTicket.save(t);
+      const r = await api<EmailTicket>('/auth/email/request', { body: { email: ticket.email } });
+      const t: EmailTicket = { challengeId: r.challengeId, email: r.email, delivery: r.delivery, devCode: r.devCode, expiresAt: r.expiresAt };
+      emailTicket.save(t);
       setTicket(t);
-      setCooldown(15);
+      setCooldown(RESEND_SEC);
       setCode('');
+      setInfo('A new code is on its way. Use the newest email.');
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -76,15 +78,38 @@ export function OtpPage() {
       }
     >
       <h1>Confirm it's you.</h1>
-      <p className="lead">Enter the six-digit code for {prettyPhone(ticket.phone)}.</p>
-      <div className="test-code" aria-live="polite">
-        <Icon name="info" />
-        <span>
-          Test code: <b>{ticket.testCode}</b>
-          <br />
-          <span className="hint">Synthetic OTP. No SMS is sent in this prototype.</span>
-        </span>
-      </div>
+      <p className="lead">
+        Enter the six-digit code we emailed to <b>{ticket.email}</b>.{' '}
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            emailTicket.clear();
+            navigate('/start');
+          }}
+        >
+          Change email
+        </button>
+      </p>
+      {ticket.delivery === 'screen' && ticket.devCode ? (
+        <div className="test-code" aria-live="polite">
+          <Icon name="info" />
+          <span>
+            Development code: <b>{ticket.devCode}</b>
+            <br />
+            <span className="hint">This server has no email settings, so the code is shown here. Real deployments email it.</span>
+          </span>
+        </div>
+      ) : (
+        <div className="test-code" aria-live="polite">
+          <Icon name="mail" />
+          <span>
+            Code sent to {ticket.email}
+            <br />
+            <span className="hint">It expires in 5 minutes. Not there? Check spam or promotions.</span>
+          </span>
+        </div>
+      )}
       <form id="otp-form" onSubmit={verify} className="stack">
         <label className="sr-only" htmlFor="otp">
           Six-digit code
@@ -109,6 +134,7 @@ export function OtpPage() {
             ))}
           </div>
         </div>
+        {info ? <Alert tone="info">{info}</Alert> : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}
       </form>
     </FlowLayout>

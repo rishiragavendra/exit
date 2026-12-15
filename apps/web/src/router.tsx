@@ -6,6 +6,7 @@ import { DashboardLayout } from './layouts/DashboardLayout';
 import { LandingPage } from './features/landing/LandingPage';
 import { HowItWorksPage } from './features/landing/HowItWorksPage';
 import { DownloadPage } from './features/landing/DownloadPage';
+import { EmailPage } from './features/onboarding/EmailPage';
 import { PhonePage } from './features/onboarding/PhonePage';
 import { OtpPage } from './features/onboarding/OtpPage';
 import { PasskeyPage } from './features/onboarding/PasskeyPage';
@@ -58,8 +59,9 @@ export const router = createBrowserRouter([
   { path: '/', element: <PublicOnly><LandingPage /></PublicOnly> },
   { path: '/how', element: <HowItWorksPage /> },
   { path: '/download', element: <DownloadPage /> },
-  { path: '/start', element: <PhonePage /> },
+  { path: '/start', element: <EmailPage /> },
   { path: '/verify', element: <OtpPage /> },
+  { path: '/phone', element: <RequireAuth><PhonePage /></RequireAuth> },
   { path: '/secure', element: <RequireAuth><PasskeyPage /></RequireAuth> },
   { path: '/welcome-back', element: <RequireWallet><WelcomeBackPage /></RequireWallet> },
   { path: '/claim/:claimId', element: <ClaimPage /> },

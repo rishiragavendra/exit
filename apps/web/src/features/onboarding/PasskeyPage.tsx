@@ -20,6 +20,7 @@ export function PasskeyPage() {
 
   if (!user) return <Navigate to="/start" replace />;
   if (user.account) return <Navigate to="/home" replace />;
+  if (!user.phone) return <Navigate to="/phone" replace />;
 
   const secure = async () => {
     setError(null);
@@ -29,7 +30,7 @@ export function PasskeyPage() {
       const pk = await createPasskey({
         rpId: window.location.hostname,
         rpName: 'EXIT. Exit-Proof Wallet',
-        userName: `${prettyPhone(user.phone)} (EXIT)`,
+        userName: `${user.email ?? prettyPhone(user.phone)} (EXIT)`,
         userDisplayName: `${name.trim()} · EXIT everyday key`,
         userHandle: randomBytes(16),
       });

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, Icon, ThemeSwitcher, useTheme } from '@exit/ui';
+import { Alert, Button, Card, Icon, StatusBadge, ThemeSwitcher, useTheme } from '@exit/ui';
 import { formatDuration, prettyPhone, rateLabel } from '@exit/sdk';
 import { PageHead, Toast, useCopy } from '../../components/common';
 import { api, errorMessage } from '../../lib/api';
 import type { User } from '../../lib/types';
 import { useSession } from '../../state/session';
 import { exitPortalUrl } from '../../lib/exit-portal';
+import { SecurityCard } from './SecurityCard';
 
 export function SettingsPage() {
   const navigate = useNavigate();
@@ -50,9 +51,17 @@ export function SettingsPage() {
                 </Button>
               </div>
             </div>
-            <div className="spread">
-              <span className="muted">Phone (synthetic)</span>
-              <b className="tabular">{prettyPhone(user.phone)}</b>
+            <div className="spread" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <span className="muted">Email (sign-in &amp; alerts)</span>
+              <span>
+                <b>{user.email ?? 'Not added'}</b> {user.emailVerified ? <StatusBadge tone="success">Verified</StatusBadge> : null}
+              </span>
+            </div>
+            <div className="spread" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <span className="muted">Phone (pay me on)</span>
+              <span>
+                <b className="tabular">{prettyPhone(user.phone)}</b> <StatusBadge tone="warning">Test mode</StatusBadge>
+              </span>
             </div>
             {error ? <Alert tone="danger">{error}</Alert> : null}
           </div>
@@ -100,7 +109,7 @@ export function SettingsPage() {
             <Icon name="info" /> About EXIT
           </h2>
           <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>
-            EXIT. Exit-Proof Wallet is a testnet prototype for Code Relay 5.0 (Web3 PS3). Test USDC has no value; phone numbers are synthetic. Not audited. No real money.
+            EXIT. Exit-Proof Wallet is a testnet prototype for Code Relay 5.0 (Web3 PS3). Test USDC has no value. Sign-in uses real email codes; phone numbers are in test mode (no SMS). Not audited. No real money.
           </p>
           <details className="advanced">
             <summary>Advanced wallet information</summary>
@@ -119,6 +128,7 @@ export function SettingsPage() {
             </div>
           </details>
         </Card>
+        <SecurityCard />
         <div className="span-2">
           <Button
             variant="danger"

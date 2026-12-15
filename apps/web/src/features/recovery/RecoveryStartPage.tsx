@@ -36,7 +36,7 @@ export function RecoveryStartPage() {
       const pk = await createPasskey({
         rpId: window.location.hostname,
         rpName: 'EXIT. Exit-Proof Wallet',
-        userName: `${prettyPhone(user.phone)} (EXIT)`,
+        userName: `${user.email ?? prettyPhone(user.phone)} (EXIT)`,
         userDisplayName: `${user.displayName ?? 'EXIT'} · new phone key`,
         userHandle: randomBytes(16),
       });
@@ -80,7 +80,7 @@ export function RecoveryStartPage() {
         </ol>
       </Card>
       <Alert tone="warning">
-        A phone code alone can start this, so if it wasn't you, cancel it from your old phone or the Exit Portal. It never lets anyone spend instantly.
+        An email code alone can start this, so we also email you an alert. If it wasn't you, cancel it from your old phone or the Exit Portal. It never lets anyone spend instantly.
       </Alert>
       {error ? <Alert tone="danger">{error}</Alert> : null}
     </FlowLayout>

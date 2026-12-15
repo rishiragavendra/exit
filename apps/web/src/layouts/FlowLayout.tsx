@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Art, Icon, Logo, ThemeSwitcher, type ArtName } from '@exit/ui';
 
 const FEATURES = [
-  { icon: 'phone' as const, title: 'Easy for anyone', text: 'No seed phrase. Just your phone number and a passkey.' },
+  { icon: 'phone' as const, title: 'Easy for anyone', text: 'No seed phrase. Just your email, a phone number and a passkey.' },
   { icon: 'shieldCheck' as const, title: 'Prove your backup', text: 'Rehearse recovery before you ever need it.' },
   { icon: 'logout' as const, title: 'Never get locked in', text: 'Independent emergency access, even if the app is gone.' },
 ];

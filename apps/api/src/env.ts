@@ -49,6 +49,27 @@ const schema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(168),
   COOKIE_SECURE: z.enum(['auto', 'true', 'false']).default('auto'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  /**
+   * Email OTP delivery over SMTP (Gmail: smtp.gmail.com, port 465, your Gmail address and a Google
+   * "app password"; Brevo / Outlook / any SMTP server also work). All four must be set to send email.
+   */
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_USER: z.string().default(''),
+  /** Google shows app passwords in groups of four ("abcd efgh ijkl mnop"); spaces are removed. */
+  SMTP_PASS: z
+    .string()
+    .default('')
+    .transform((v) => v.replace(/\s+/g, '')),
+  /** Sender shown to users, e.g. "EXIT Wallet <you@gmail.com>". Defaults to SMTP_USER. */
+  EMAIL_FROM: z.string().default(''),
+  /**
+   * Show the email code on screen instead of sending it. "auto": only when SMTP is not configured and
+   * NODE_ENV is not production (local development and tests). Never on a production deployment.
+   */
+  EMAIL_DEV_CODES: z.enum(['auto', 'true', 'false']).default('auto'),
+  /** Keep "true". Only the local throwaway test inboxes (self-signed certificates) set "false". */
+  SMTP_TLS_REJECT_UNAUTHORIZED: z.enum(['true', 'false']).default('true'),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -63,6 +84,18 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     throw new Error('VERIFIER_PRIVATE_KEY and RELAYER_PRIVATE_KEY must be different keys.');
   }
   return parsed.data;
+}
+
+export function smtpConfigured(env: Env): boolean {
+  return !!(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+}
+
+/** How email codes reach people: real email, on screen (development only), or not at all. */
+export function emailDelivery(env: Env): 'smtp' | 'screen' | 'off' {
+  if (smtpConfigured(env)) return 'smtp';
+  if (env.EMAIL_DEV_CODES === 'true' && env.NODE_ENV !== 'production') return 'screen';
+  if (env.EMAIL_DEV_CODES === 'auto' && env.NODE_ENV !== 'production') return 'screen';
+  return 'off';
 }
 
 export function cookieSecure(env: Env): boolean {

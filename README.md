@@ -17,7 +17,8 @@ ERC-4337 passkey smart accounts. You sign up with a phone number and your finger
 - **Receive-first claims.** People can pay a phone number into escrow; first claims up to 25 test USDC
   arrive before backup exists, and larger ones wait for backup (never split).
 
-> Testnet / local chain only. Test USDC has no value. Phone numbers are synthetic (+91 90000 xxxxx).
+> Testnet / local chain only. Test USDC has no value. Sign-in uses a real one-time code sent to your
+> email; phone numbers are in test mode (any number, no SMS).
 > Not audited. No real money, KYC, UPI or bank settlement.
 
 ## Quick start (Windows 11)
@@ -27,8 +28,8 @@ ERC-4337 passkey smart accounts. You sign up with a phone number and your finger
    First run: it installs locked dependencies, creates `.env`, downloads Foundry's `anvil` into `.tools/`
    (official release, checksum verified), starts a local chain, deploys the contracts, the API, the app
    and the Exit Portal.
-3. Open **http://app.localhost:5173** → *Get started* → number `90000 00001` → the test OTP is shown on
-   screen → create your passkey → *Get a test payment* → claim → *Safety Centre* → *Set up backup* →
+3. Open **http://app.localhost:5173** → *Get started* → your email → the code (shown on screen locally
+   unless you fill the `SMTP_*` settings in `.env`) → any phone number (test mode) → create your passkey → *Get a test payment* → claim → *Safety Centre* → *Set up backup* →
    *Check backup*.
 4. **Kill the app:** run `kill-demo.bat` (stops only the app + API), open **http://exit.localhost:5174**,
    *Continue with emergency access* → *Withdraw funds*.

@@ -28,7 +28,7 @@ export function HowItWorksPage() {
         </div>
       </Card>
       <Alert tone="warning" title="Honest limits">
-        A phone code alone can only start a delayed, cancellable new-phone request. If you lose every device and never set up backup, that request is the only way back, and someone holding your number could use it if nobody cancels. Passkeys synced to the same cloud account can be lost together.
+        An email code alone can only start a delayed, cancellable new-phone request. If you lose every device and never set up backup, that request is the only way back, and someone holding your number could use it if nobody cancels. Passkeys synced to the same cloud account can be lost together.
       </Alert>
     </FlowLayout>
   );

@@ -13,11 +13,17 @@ All routes live under `/api` and return JSON. Errors use `{ "error": { "code", "
 |---|---|---|---|
 | GET | `/api/health` | – | DB, RPC, contracts deployed, verifier matches deployment, relayer balance. 503 if unhealthy |
 | GET | `/api/config` | – | Public runtime config: chain, RPC, deployment, origins, demo flags |
-| POST | `/api/auth/otp/request` | – | `{phone}` → `{challengeId, expiresAt, phone, testCode, delivery:"synthetic"}`. Synthetic numbers only (+91 90000 xxxxx). 15 s resend cooldown; 6 per phone and 40 per IP per 10 min |
-| POST | `/api/auth/otp/verify` | – | `{challengeId, code}` → `{user}` + session cookie. 5 attempts; single use; 5 min expiry |
-| GET | `/api/auth/me` | – | `{user}` or `{user:null}` |
+| POST | `/api/auth/email/request` | – | `{email}` → `{challengeId, expiresAt, email, delivery}`. **Primary sign-in.** Emails a 6-digit code over SMTP (`delivery:"smtp"`). Only a development server without SMTP returns `devCode` (`delivery:"screen"`); production without SMTP answers 503. 30 s resend cooldown; 5 per email per 15 min; 30 per IP per 15 min |
+| POST | `/api/auth/email/verify` | – | `{challengeId, code}` → `{user, isNew}` + session cookie. 5 attempts; single use; 5 min expiry. Emails a "new sign-in" alert to existing wallet owners |
+| POST | `/api/auth/phone/request` | session | `{phone}` → `{challengeId, phone, testCode, delivery:"test"}`. **Test mode:** any 6–15 digit number (+91 assumed), no SMS, code returned for the screen |
+| POST | `/api/auth/phone/verify` | session | `{challengeId, code}` → `{user, merged}`. Links the number (unique per account). An older phone-only account takes over the verified email (`merged:true`) |
+| GET | `/api/auth/me` | – | `{user, sessionId, emailDelivery}` or `{user:null}` |
 | POST | `/api/auth/profile` | session | `{displayName}` |
-| POST | `/api/auth/logout` | – | Clears the session |
+| POST | `/api/auth/logout` | – | Signs this session out (kept in the log as signed out) |
+| GET | `/api/auth/sessions` | session | Session log: device, IP, created, last active, status (active / signed out / expired) |
+| POST | `/api/auth/sessions/revoke` | session | `{id}` signs one session out |
+| POST | `/api/auth/sessions/revoke-others` | session | Signs every other device out |
+| GET | `/api/auth/events` | session | Security activity (`auth_events`): codes sent, failed codes, sign-ins, phone linked, wallet created, recovery requested |
 | POST | `/api/wallet` | session | `{credentialId, x, y, displayName?}`. Creates the account via the factory (idempotent per key). Returns 409 if the phone already has a different wallet |
 | POST | `/api/wallet/sync` | wallet | After a recovery finalizes, promotes the pending key to the recorded everyday key |
 | POST | `/api/wallet/recipients/lookup` | session | `{phone}` → `{registered, account, displayName, masked, isSelf}` |

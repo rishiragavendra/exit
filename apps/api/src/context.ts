@@ -12,7 +12,11 @@ export interface Deps {
 
 export interface UserRow {
   id: string;
-  phone: string;
+  /** Test-mode payment identity (not SMS-verified yet). Null until the user adds it after email sign-in. */
+  phone: string | null;
+  email: string | null;
+  email_verified_at: string | Date | null;
+  phone_linked_at: string | Date | null;
   display_name: string | null;
   account: string | null;
   app_credential_id: string | null;
@@ -27,6 +31,8 @@ export interface UserRow {
 
 export interface SessionInfo {
   tokenHash: string;
+  /** Public, non-secret id of this session (prefix of the token hash), used to list and revoke it. */
+  id: string;
   user: UserRow;
   otpVerifiedAt: Date;
   expiresAt: Date;

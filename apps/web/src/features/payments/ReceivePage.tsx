@@ -27,8 +27,9 @@ export function ReceivePage() {
   } catch {
     amountOk = false;
   }
-  const digits = user.phone.slice(3);
-  const requestLink = `${window.location.origin}/send?to=${digits}${amount && amountOk ? `&amount=${encodeURIComponent(amount)}` : ''}`;
+  // +91 numbers go as national digits (the Send form shows +91); others keep their + country code.
+  const toParam = user.phone?.startsWith('+91') ? user.phone.slice(3) : (user.phone ?? '');
+  const requestLink = `${window.location.origin}/send?to=${encodeURIComponent(toParam)}${amount && amountOk ? `&amount=${encodeURIComponent(amount)}` : ''}`;
 
   return (
     <div className="narrow">

@@ -137,7 +137,7 @@ export function SafetyPage() {
             </div>
           ) : (
             <p className="muted" style={{ margin: 0 }}>
-              No pending requests. A phone code can only start a {p ? formatDuration(p.recoveryDelay) : '48h'} delayed request
+              No pending requests. An email code can only start a {p ? formatDuration(p.recoveryDelay) : '48h'} delayed request
               {p?.profile === 'demo' ? ' (demo timing)' : ''} that your phone or backup can cancel.
             </p>
           )}
