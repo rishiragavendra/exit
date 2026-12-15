@@ -4,6 +4,7 @@ import { Alert, Button, Card, Icon } from '@exit/ui';
 import { parseInrToPaise, prettyPhone } from '@exit/sdk';
 import { PageHead, Toast, useCopy } from '../../components/common';
 import { useSession } from '../../state/session';
+import { api, errorMessage } from '../../lib/api';
 import { publicAppOrigin } from '../../lib/public-origin';
 import { shareOrCopy } from './payments';
 
@@ -61,7 +62,16 @@ export function ReceivePage() {
               <Button
                 icon="share"
                 onClick={async () => {
-                  const r = await shareOrCopy(requestLink, 'Pay me on EXIT');
+                  // The server signs the number + amount, so the link cannot be edited to ask for more.
+                  let signed: string;
+                  try {
+                    const s = await api<{ sig: string }>('/wallet/request-link', { body: { amount: amount && amountOk ? amount : undefined } });
+                    signed = `${requestLink}&sig=${encodeURIComponent(s.sig)}`;
+                  } catch (err) {
+                    setShareMsg(errorMessage(err));
+                    return;
+                  }
+                  const r = await shareOrCopy(signed, 'Pay me on EXIT');
                   setShareMsg(r === 'copied' ? 'Request link copied' : r === 'shared' ? 'Shared' : 'Copy failed');
                 }}
                 disabled={!amountOk}

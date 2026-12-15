@@ -1,8 +1,9 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Address } from 'viem';
-import { findKeyIndex, maskPhone, normalizePhone, readKeys } from '@exit/sdk';
-import type { AppEnv, UserRow } from '../context';
+import { findKeyIndex, maskPhone, normalizePhone, parseInrToPaise, readKeys } from '@exit/sdk';
+import type { AppEnv, Deps, UserRow } from '../context';
 import { badRequest, conflict } from '../errors';
 import { body } from '../middleware/validation';
 import { requestIp, requestUserAgent, requireAccount, requirePhone, requireSession } from '../middleware/session';
@@ -10,6 +11,25 @@ import { logAuthEvent } from '../services/audit';
 import { rateLimit } from '../middleware/rate-limit';
 import { createAccount } from '../services/relayer';
 import { publicUser } from './auth';
+
+/**
+ * Payment request links (/send?to=&amount=&sig=) are signed by the server, so the recipient number and
+ * the requested amount cannot be changed by editing the link. The signature covers exactly the
+ * requester's phone and the amount in paise ("" when no amount was set).
+ */
+function requestSignature(deps: Deps, phone: string, paise: string): string {
+  return createHmac('sha256', deps.env.SESSION_SECRET).update(`exit-request:v1:${phone}:${paise}`).digest('base64url').slice(0, 22);
+}
+
+function amountToPaise(amount: string | undefined): string | null {
+  if (!amount || !amount.trim()) return '';
+  try {
+    const p = parseInrToPaise(amount);
+    return p > 0n ? p.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 const uint = z.string().regex(/^\d{1,78}$/, 'expected a decimal integer');
 
@@ -94,4 +114,27 @@ export const walletRoutes = new Hono<AppEnv>()
       displayName: r?.display_name ?? null,
       isSelf: e164 === s.user.phone,
     });
+  })
+  /** Signs a payment request for the signed-in person's own number (and amount, if set). */
+  .post('/request-link', async (c) => {
+    const s = requirePhone(c);
+    const deps = c.get('deps');
+    await rateLimit(deps.db, `reqlink:${s.user.id}`, 60, 600);
+    const { amount } = await body(c, z.object({ amount: z.string().max(20).optional() }));
+    const paise = amountToPaise(amount);
+    if (paise === null) throw badRequest('Enter an amount like 1,500');
+    return c.json({ phone: s.user.phone, amountPaise: paise, sig: requestSignature(deps, s.user.phone, paise) });
+  })
+  /** Checks that a request link was not edited: same number and amount as when it was signed. */
+  .post('/request-link/verify', async (c) => {
+    const deps = c.get('deps');
+    await rateLimit(deps.db, `reqverify:${requestIp(c)}`, 120, 600);
+    const input = await body(c, z.object({ to: z.string().max(24), amount: z.string().max(20).optional(), sig: z.string().max(64).optional() }));
+    const phone = normalizePhone(input.to);
+    const paise = amountToPaise(input.amount);
+    if (!phone || paise === null || !input.sig) return c.json({ valid: false });
+    const expected = Buffer.from(requestSignature(deps, phone, paise));
+    const given = Buffer.from(input.sig);
+    const valid = expected.length === given.length && timingSafeEqual(expected, given);
+    return c.json({ valid, phone, amountPaise: paise });
   });

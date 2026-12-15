@@ -6,6 +6,7 @@ import { PageHead } from '../../components/common';
 import { clearDraft, setDraft, usePaymentDraft } from '../../state/payment-draft';
 import { useWallet } from '../../state/wallet';
 import { useSession } from '../../state/session';
+import { api } from '../../lib/api';
 
 export function SendPage() {
   const navigate = useNavigate();
@@ -15,21 +16,32 @@ export function SendPage() {
   const { user } = useSession();
   const [error, setError] = useState<string | null>(null);
 
-  // A payment request link (/send?to=…&amount=…) fixes the recipient, and the amount when it sets one.
-  // The person paying can still decline, but cannot change what was requested.
+  // A payment request link (/send?to=…&amount=…&sig=…) fixes the recipient, and the amount when it sets
+  // one. The server checks the signature first: a link whose number or amount was edited is not trusted.
+  const [requestCheck, setRequestCheck] = useState<'none' | 'checking' | 'ok' | 'altered' | 'unverified'>('none');
   useEffect(() => {
     const to = params.get('to');
     const amount = params.get('amount');
+    const sig = params.get('sig');
     if (to && normalizePhone(to)) {
-      let fixedAmount: string | null = null;
-      if (amount) {
-        try {
-          if (parseInrToPaise(amount) > 0n) fixedAmount = amount;
-        } catch {
-          fixedAmount = null;
-        }
-      }
-      setDraft({ phone: to, inr: fixedAmount ?? '', request: { phone: to, inr: fixedAmount } });
+      setRequestCheck('checking');
+      setDraft({ phone: '', inr: '', request: null });
+      api<{ valid: boolean }>('/wallet/request-link/verify', { body: { to, amount: amount ?? undefined, sig: sig ?? undefined } })
+        .then((r) => {
+          if (r.valid) {
+            const fixedAmount = amount && amount.trim() ? amount : null;
+            setDraft({ phone: to, inr: fixedAmount ?? '', request: { phone: to, inr: fixedAmount } });
+            setRequestCheck('ok');
+          } else {
+            // Edited or unsigned link: keep the number visible but editable, and never use its amount.
+            setDraft({ phone: to, inr: '', request: null });
+            setRequestCheck('altered');
+          }
+        })
+        .catch(() => {
+          setDraft({ phone: to, inr: '', request: null });
+          setRequestCheck('unverified');
+        });
     } else if (amount) {
       setDraft({ inr: amount });
     }
@@ -77,6 +89,14 @@ export function SendPage() {
     <div className="narrow">
       <PageHead title="Send money" back="/home" />
       <form className="stack" onSubmit={next} noValidate>
+        {requestCheck === 'checking' ? <Alert tone="info">Checking this payment request…</Alert> : null}
+        {requestCheck === 'altered' || requestCheck === 'unverified' ? (
+          <Alert tone="danger" title={requestCheck === 'altered' ? 'This request link was changed' : 'Could not check this request'}>
+            {requestCheck === 'altered'
+              ? 'The number or amount in this link is not what was originally requested, so the amount was not filled in. Confirm the amount with the person who asked, or ask them for a new request link.'
+              : 'The amount was not filled in because the request could not be verified right now. Confirm it with the person who asked.'}
+          </Alert>
+        ) : null}
         {request ? (
           <Alert tone="info" title="Payment request">
             {requestPhone ? prettyPhone(requestPhone) : request.phone} asked you to pay
@@ -152,7 +172,7 @@ export function SendPage() {
           </div>
         </Card>
         {error ? <Alert tone="danger">{error}</Alert> : null}
-        <Button type="submit" block iconRight="arrowRight">
+        <Button type="submit" block iconRight="arrowRight" disabled={requestCheck === 'checking'}>
           Continue
         </Button>
       </form>

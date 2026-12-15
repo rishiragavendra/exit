@@ -159,6 +159,25 @@ describe('EXIT API against a real local chain', () => {
     expect(me.json.user.email).toBe('riya.test@example.com');
   });
 
+  it('signs payment request links so the amount and number cannot be edited', async () => {
+    const signed = await riya.req('POST', '/api/wallet/request-link', { amount: '190' });
+    expect(signed.status).toBe(200);
+    const sig = signed.json.sig as string;
+    const verify = (body: Record<string, string | undefined>) => new Client(app).req('POST', '/api/wallet/request-link/verify', body);
+    expect((await verify({ to: '9000000001', amount: '190', sig })).json.valid).toBe(true);
+    expect((await verify({ to: '+91 90000 00001', amount: '190.00', sig })).json.valid).toBe(true);
+    expect((await verify({ to: '9000000001', amount: '9000', sig })).json.valid).toBe(false);
+    expect((await verify({ to: '9000000002', amount: '190', sig })).json.valid).toBe(false);
+    expect((await verify({ to: '9000000001', amount: '190' })).json.valid).toBe(false);
+    expect((await verify({ to: '9000000001', amount: '190', sig: 'x'.repeat(22) })).json.valid).toBe(false);
+    // a request without an amount is signed too, and adding an amount breaks it
+    const open = await riya.req('POST', '/api/wallet/request-link', {});
+    expect((await verify({ to: '9000000001', sig: open.json.sig })).json.valid).toBe(true);
+    expect((await verify({ to: '9000000001', amount: '50', sig: open.json.sig })).json.valid).toBe(false);
+    // only signed-in people with a phone can create one
+    expect((await new Client(app).req('POST', '/api/wallet/request-link', { amount: '1' })).status).toBe(401);
+  });
+
   it('blocks cross-site writes', async () => {
     const noHeader = await riya.req('POST', '/api/auth/logout', {}, { 'x-exit-client': '' });
     expect(noHeader.status).toBe(403);
