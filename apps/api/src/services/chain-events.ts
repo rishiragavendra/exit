@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { waitUntil } from '@vercel/functions';
 import { decodeEventLog, getAbiItem, type Address, type Hex, type Log } from 'viem';
 import { claimEscrowAbi, exitAccountAbi, mockUsdcAbi } from '@exit/config';
 import { ClaimStatus, formatInrFromUsdc, formatUsdc, maskPhone, readClaim } from '@exit/sdk';
@@ -16,10 +15,12 @@ const MAX_LOOKBACK = 200_000n;
 const DEFAULT_RANGE = 200n;
 const MAX_CHUNKS_PER_CALL = 60;
 const CONCURRENCY = 8;
-/** Stop starting new waves after this long; the cursor keeps what finished, the next call continues. */
-const TIME_BUDGET_MS = 4_000;
-/** How long a request waits for the catch-up before answering with what is already indexed. */
-const RESPONSE_BUDGET_MS = 1_200;
+/**
+ * Stop starting new waves after this long. Every finished wave is saved at once (logs + cursor), so the
+ * next request always continues from where this one stopped, even if the server is paused right after
+ * responding (serverless). Usually the catch-up is a few hundred blocks and takes well under a second.
+ */
+const TIME_BUDGET_MS = 2_500;
 let logRange = DEFAULT_RANGE;
 let inflight: Promise<bigint> | null = null;
 
@@ -84,65 +85,22 @@ export function indexChain(deps: Deps): Promise<bigint> {
   return inflight;
 }
 
-/**
- * For request handlers: wait for the catch-up at most RESPONSE_BUDGET_MS, then answer with whatever is
- * indexed so far. On Vercel the scan keeps running after the response (waitUntil), so the next request
- * finds it done. Returns the last fully indexed block.
- */
+/** For request handlers: run this request's bounded share of the catch-up. Never loses progress. */
 export async function indexForRequest(deps: Deps): Promise<bigint | null> {
-  const scan = indexChain(deps);
-  waitUntil(scan.catch((e) => deps.log.warn('index.background_failed', { err: String(e).slice(0, 300) })));
-  const timedOut = Symbol('timeout');
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const result = await Promise.race([
-    scan.catch(() => null),
-    new Promise<typeof timedOut>((r) => {
-      timer = setTimeout(() => r(timedOut), RESPONSE_BUDGET_MS);
-    }),
-  ]);
-  clearTimeout(timer);
-  if (result === timedOut) return readCursor(deps);
-  return result;
+  try {
+    return await indexChain(deps);
+  } catch (e) {
+    deps.log.warn('index.failed', { err: String(e).slice(0, 300) });
+    return readCursor(deps);
+  }
 }
 
-async function runIndex(deps: Deps): Promise<bigint> {
-  const started = Date.now();
-  const latest = await deps.chain.publicClient.getBlockNumber({ cacheTime: 0 });
-  const cursor = await readCursor(deps);
-  const floor = latest > MAX_LOOKBACK ? latest - MAX_LOOKBACK : 0n;
-  const deployed = BigInt(deps.chain.deployment.blockNumber ?? 0);
-  let from = cursor != null ? cursor + 1n : deployed > floor ? deployed : floor;
-  if (from < floor) from = floor;
-  if (from > latest) return latest;
+type DecodedLog = Log & { eventName?: string; args?: Record<string, unknown> };
 
-  const token = deps.chain.deployment.token;
-  const transfer = getAbiItem({ abi: mockUsdcAbi, name: 'Transfer' });
-  const accountEvents = ACCOUNT_EVENTS.map((name) => getAbiItem({ abi: exitAccountAbi, name }));
-  const fetchRange = async (s: bigint, e: bigint) => {
-    const [t, acc] = await Promise.all([
-      getLogsAdaptive(deps, { address: token, event: transfer }, s, e),
-      getLogsAdaptive(deps, { events: accountEvents }, s, e),
-    ]);
-    return [...t, ...acc];
-  };
-
-  const collected: Log[] = [];
-  const target = min(latest, from + logRange * BigInt(MAX_CHUNKS_PER_CALL) - 1n);
-  const ranges: [bigint, bigint][] = [];
-  for (let s = from; s <= target; s += logRange) ranges.push([s, min(s + logRange - 1n, target)]);
-  // Waves run in order, so everything up to the last finished wave is contiguous and safe to record.
-  let done = from - 1n;
-  for (let i = 0; i < ranges.length; i += CONCURRENCY) {
-    if (i > 0 && Date.now() - started > TIME_BUDGET_MS) break;
-    const slice = ranges.slice(i, i + CONCURRENCY);
-    const wave = await Promise.all(slice.map(([s, e]) => fetchRange(s, e)));
-    for (const logs of wave) collected.push(...logs);
-    done = slice[slice.length - 1]![1];
-  }
-
-  // One INSERT per 100 rows instead of one per log: far fewer database round trips after a long idle.
+/** Stores one wave's logs (100 rows per INSERT) and then moves the cursor to the wave's last block. */
+async function saveWave(deps: Deps, logs: DecodedLog[], through: bigint): Promise<void> {
   const rows: unknown[][] = [];
-  for (const log of collected as (Log & { eventName?: string; args?: Record<string, unknown> })[]) {
+  for (const log of logs) {
     if (!log.eventName || log.transactionHash == null || log.blockNumber == null) continue;
     const a = log.args ?? {};
     const isTransfer = log.eventName === 'Transfer';
@@ -166,11 +124,48 @@ async function runIndex(deps: Deps): Promise<bigint> {
       chunk.flat(),
     );
   }
+  // Only after the logs are stored: the cursor never runs ahead of the data.
   await deps.db.query(
     `INSERT INTO indexer_state (name, block) VALUES ('logs', $1)
      ON CONFLICT (name) DO UPDATE SET block = GREATEST(indexer_state.block, EXCLUDED.block)`,
-    [done.toString()],
+    [through.toString()],
   );
+}
+
+async function runIndex(deps: Deps): Promise<bigint> {
+  const started = Date.now();
+  const latest = await deps.chain.publicClient.getBlockNumber({ cacheTime: 0 });
+  const cursor = await readCursor(deps);
+  const floor = latest > MAX_LOOKBACK ? latest - MAX_LOOKBACK : 0n;
+  const deployed = BigInt(deps.chain.deployment.blockNumber ?? 0);
+  let from = cursor != null ? cursor + 1n : deployed > floor ? deployed : floor;
+  if (from < floor) from = floor;
+  if (from > latest) return latest;
+
+  const token = deps.chain.deployment.token;
+  const transfer = getAbiItem({ abi: mockUsdcAbi, name: 'Transfer' });
+  const accountEvents = ACCOUNT_EVENTS.map((name) => getAbiItem({ abi: exitAccountAbi, name }));
+  const fetchRange = async (s: bigint, e: bigint) => {
+    const [t, acc] = await Promise.all([
+      getLogsAdaptive(deps, { address: token, event: transfer }, s, e),
+      getLogsAdaptive(deps, { events: accountEvents }, s, e),
+    ]);
+    return [...t, ...acc];
+  };
+
+  const target = min(latest, from + logRange * BigInt(MAX_CHUNKS_PER_CALL) - 1n);
+  const ranges: [bigint, bigint][] = [];
+  for (let s = from; s <= target; s += logRange) ranges.push([s, min(s + logRange - 1n, target)]);
+  // Waves run in order and each is saved before the next starts, so progress is never lost.
+  let done = from - 1n;
+  for (let i = 0; i < ranges.length; i += CONCURRENCY) {
+    if (i > 0 && Date.now() - started > TIME_BUDGET_MS) break;
+    const slice = ranges.slice(i, i + CONCURRENCY);
+    const wave = await Promise.all(slice.map(([s, e]) => fetchRange(s, e)));
+    const through = slice[slice.length - 1]![1];
+    await saveWave(deps, wave.flat() as DecodedLog[], through);
+    done = through;
+  }
   return done;
 }
 
@@ -197,10 +192,24 @@ export async function syncNotifications(deps: Deps, user: UserRow): Promise<void
   const logs = await deps.db.query<StoredLog>(
     `SELECT * FROM chain_logs
       WHERE block_number >= $1 AND block_number <= $2
-        AND ((address = $3 AND event <> 'Transfer') OR (event = 'Transfer' AND address = $4 AND to_addr = $3))
+        AND ((address = $3 AND event <> 'Transfer') OR (event = 'Transfer' AND address = $4 AND (to_addr = $3 OR from_addr = $3)))
       ORDER BY block_number, log_index`,
     [from.toString(), indexed.toString(), acct, deps.chain.deployment.token.toLowerCase()],
   );
+  // Names for people this account paid directly (EXIT users), for "You sent ..." notifications.
+  const escrow = deps.chain.deployment.escrow.toLowerCase();
+  const paidTo = [...new Set(logs.filter((l) => l.event === 'Transfer' && l.from_addr === acct && l.to_addr && l.to_addr !== escrow).map((l) => l.to_addr!))];
+  const names = new Map<string, string>();
+  if (paidTo.length) {
+    const rows = await deps.db.query<{ account: string; display_name: string | null; phone: string | null }>(
+      `SELECT account, display_name, phone FROM users WHERE lower(account) = ANY($1::text[])`,
+      [paidTo],
+    );
+    for (const r of rows) {
+      const masked = r.phone ? maskPhone(r.phone) : null;
+      names.set(r.account.toLowerCase(), r.display_name ? `${r.display_name}${masked ? ` (${masked})` : ''}` : (masked ?? 'an EXIT user'));
+    }
+  }
   const items: { ref: string; kind: string; title: string; body: string; tx: Hex | null }[] = [];
   for (const log of logs) {
     const ref = `${log.tx_hash}:${log.log_index}`;
@@ -235,7 +244,16 @@ export async function syncNotifications(deps: Deps, user: UserRow): Promise<void
       case 'Transfer': {
         const v = BigInt(a.amount ?? '0');
         if (v === 0n) break;
-        items.push({ ref, kind: 'payment', title: `You received ${formatInrFromUsdc(v)}`, body: `${formatUsdc(v)} test USDC arrived in your wallet.`, tx });
+        if (log.to_addr === acct && log.from_addr !== acct) {
+          items.push({ ref, kind: 'payment', title: `You received ${formatInrFromUsdc(v)}`, body: `${formatUsdc(v)} test USDC arrived in your wallet.`, tx });
+        } else if (log.from_addr === acct && log.to_addr !== acct) {
+          if (log.to_addr === escrow) {
+            items.push({ ref, kind: 'payment', title: `You sent ${formatInrFromUsdc(v)} as a payment link`, body: `${formatUsdc(v)} test USDC is held safely until they claim it with their phone number. You can cancel it from Activity.`, tx });
+          } else {
+            const who = names.get(log.to_addr ?? '') ?? 'another wallet';
+            items.push({ ref, kind: 'payment', title: `You sent ${formatInrFromUsdc(v)}`, body: `${formatUsdc(v)} test USDC went to ${who}.`, tx });
+          }
+        }
         break;
       }
     }

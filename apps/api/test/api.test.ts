@@ -270,6 +270,9 @@ describe('EXIT API against a real local chain', () => {
     expect(titles, JSON.stringify(n.json)).toContain('Backup checked');
     expect(titles).toContain('Backup access registered');
     expect(titles.some((t: string) => t.startsWith('You received')), JSON.stringify(titles)).toBe(true);
+    // money sent is notified too, naming the EXIT user who received it
+    const sent = n.json.notifications.find((x: { title: string; body: string }) => x.title.startsWith('You sent') && x.body.includes('Arjun'));
+    expect(sent, JSON.stringify(titles)).toBeTruthy();
     const act = await riya.req('GET', '/api/activity');
     expect(act.json.items.length).toBeGreaterThanOrEqual(3);
     expect(
